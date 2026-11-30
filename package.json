@@ -317,7 +317,7 @@
     "@vitest/coverage-v8": "4.1.12",
     "arktype": "^2.2.8",
     "drizzle-orm": "^0.45.4",
-    "eslint": "10.11.0",
+    "eslint": "10.15.0",
     "fast-check": "4.10.2",
     "lint-staged": "^17.6.0",
     "prettier": "3.9.10",
