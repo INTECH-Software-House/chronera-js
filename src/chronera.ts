@@ -1,12 +1,7 @@
 import { localDate } from "./core/local-date.js";
-import {
-  instantFromDate,
-  instantFromEpochMilliseconds,
-} from "./core/instant.js";
+import { instantFromEpochMilliseconds } from "./core/instant.js";
 import { zonedDateTime } from "./core/zoned-date-time.js";
 import { formatGregorianMonthCode } from "./core/gregorian-math.js";
-import { parseLocalDate } from "./parse/parse-local-date.js";
-import { parseInstant } from "./parse/parse-instant.js";
 import { formatDate } from "./format/format-date.js";
 import { formatDateTime } from "./format/format-date-time.js";
 import { formatInTimeZone } from "./operations/timezone.js";
@@ -55,12 +50,8 @@ import {
   subtractZonedDuration,
   formatZonedDateTime,
 } from "./operations/zoned-operations.js";
-import {
-  isIXDTF,
-  parseIXDTF,
-  formatIXDTF,
-  type FormatIXDTFOptions,
-} from "./operations/ixdtf.js";
+import { formatIXDTF, type FormatIXDTFOptions } from "./operations/ixdtf.js";
+import { resolvePrimitiveInput } from "./operations/resolve-primitive.js";
 import { type BusinessDaysOptions } from "./operations/business-days.js";
 import { ChroneraError } from "./errors/errors.js";
 import { getNowDate } from "./runtime/clock.js";
@@ -104,12 +95,6 @@ import {
   toTemporalPlainDateTime,
   toTemporalInstant,
   toTemporalZonedDateTime,
-  fromTemporalPlainDate,
-  fromTemporalPlainTime,
-  fromTemporalPlainDateTime,
-  fromTemporalInstant,
-  fromTemporalZonedDateTime,
-  isTemporalObject,
   type AnyTemporalLike,
   type TemporalPlainDateLike,
   type TemporalPlainTimeLike,
@@ -881,137 +866,8 @@ export class Chronera {
  * ```
  */
 export function chronera(input?: ChroneraInput): Chronera {
-  if (input === null || input === undefined) {
-    return new Chronera(instantFromDate(getNowDate()));
-  }
-
   if (input instanceof Chronera) {
     return input;
   }
-
-  if (input instanceof Date) {
-    return new Chronera(instantFromDate(input));
-  }
-
-  if (typeof input === "number") {
-    return new Chronera(instantFromEpochMilliseconds(input));
-  }
-
-  if (typeof input === "string") {
-    const trimmed = input.trim();
-    // Check if it's an RFC 9557 (IXDTF) string with timezone/calendar annotations
-    if (isIXDTF(trimmed)) {
-      return new Chronera(parseIXDTF(trimmed));
-    }
-    // Check if it's an ISO timestamp with time or timezone
-    if (
-      trimmed.includes("T") ||
-      trimmed.endsWith("Z") ||
-      /[+-]\d{2}:?\d{2}$/.test(trimmed)
-    ) {
-      return new Chronera(parseInstant(trimmed));
-    }
-    // Otherwise parse as LocalDate
-    return new Chronera(parseLocalDate(trimmed));
-  }
-
-  if (typeof input === "object" && input !== null) {
-    if ("kind" in input) {
-      return new Chronera(
-        input as
-          | LocalDate
-          | Instant
-          | ZonedDateTime
-          | CalendarDate
-          | LocalDateTime
-          | LocalTime,
-      );
-    }
-
-    // TC39 Temporal object support (checked before valueOf, which throws on Temporal)
-    if (isTemporalObject(input)) {
-      const rec = input as unknown as Record<string, unknown>;
-      if (typeof rec["timeZoneId"] === "string") {
-        return new Chronera(
-          fromTemporalZonedDateTime(input as TemporalZonedDateTimeLike),
-        );
-      }
-      if (
-        typeof rec["epochMilliseconds"] === "number" ||
-        typeof rec["epochNanoseconds"] === "bigint"
-      ) {
-        return new Chronera(fromTemporalInstant(input as TemporalInstantLike));
-      }
-      if (
-        typeof rec["year"] === "number" &&
-        typeof rec["month"] === "number" &&
-        typeof rec["day"] === "number" &&
-        typeof rec["hour"] === "number"
-      ) {
-        return new Chronera(
-          fromTemporalPlainDateTime(input as TemporalPlainDateTimeLike),
-        );
-      }
-      if (
-        typeof rec["year"] === "number" &&
-        typeof rec["month"] === "number" &&
-        typeof rec["day"] === "number"
-      ) {
-        return new Chronera(
-          fromTemporalPlainDate(input as TemporalPlainDateLike),
-        );
-      }
-      if (
-        typeof rec["hour"] === "number" &&
-        typeof rec["minute"] === "number"
-      ) {
-        return new Chronera(
-          fromTemporalPlainTime(input as TemporalPlainTimeLike),
-        );
-      }
-    }
-
-    // Duck-typing support for Day.js, Moment.js, Luxon, etc.
-    if (
-      "toDate" in input &&
-      typeof (input as { toDate?: unknown }).toDate === "function"
-    ) {
-      const d = (input as { toDate(): unknown }).toDate();
-      if (d instanceof Date && !Number.isNaN(d.getTime())) {
-        return new Chronera(instantFromDate(d));
-      }
-    }
-
-    if (
-      "toISOString" in input &&
-      typeof (input as { toISOString?: unknown }).toISOString === "function"
-    ) {
-      const s = (input as { toISOString(): unknown }).toISOString();
-      if (typeof s === "string") {
-        return chronera(s);
-      }
-    }
-
-    if (
-      "valueOf" in input &&
-      typeof (input as { valueOf?: unknown }).valueOf === "function"
-    ) {
-      try {
-        const v = (input as { valueOf(): unknown }).valueOf();
-        if (typeof v === "number" && Number.isFinite(v)) {
-          return new Chronera(instantFromEpochMilliseconds(v));
-        }
-        if (v instanceof Date && !Number.isNaN(v.getTime())) {
-          return new Chronera(instantFromDate(v));
-        }
-      } catch {
-        // Ignore objects (like TC39 Temporal) that throw TypeError on .valueOf()
-      }
-    }
-  }
-
-  throw new ChroneraError(
-    "CHRONERA_INVALID_DATE",
-    `Unsupported input type for chronera(): ${typeof input}`,
-  );
+  return new Chronera(resolvePrimitiveInput(input));
 }

@@ -1,6 +1,18 @@
 import * as v from "valibot";
 import { chronera, Chronera, type ChroneraInput } from "../chronera.js";
 import { isBefore, isAfter } from "../operations/convenience.js";
+import { getNowDate } from "../runtime/clock.js";
+import {
+  formatPrimitiveIsoDate,
+  primitiveToInstant,
+  primitiveToLocalDate,
+  primitiveToZonedDateTime,
+  resolvePrimitiveInput,
+} from "../operations/resolve-primitive.js";
+import {
+  collectPrimitiveConstraintIssues,
+  resolveMinMaxDates,
+} from "../operations/validate-schema-options.js";
 import type {
   BusinessDaysOptions,
   DateOrCalendarDate,
@@ -14,82 +26,40 @@ import type {
  * Options for Chronera Valibot validation schema.
  */
 export interface VChroneraOptions {
-  /**
-   * Minimum allowed date (inclusive).
-   */
+  /** Minimum allowed date (inclusive). */
   readonly min?: DateOrCalendarDate | string | Date | Chronera;
-  /**
-   * Custom error message when value is before `min`.
-   */
+  /** Custom error message when value is before `min`. */
   readonly minMessage?: string;
-
-  /**
-   * Maximum allowed date (inclusive).
-   */
+  /** Maximum allowed date (inclusive). */
   readonly max?: DateOrCalendarDate | string | Date | Chronera;
-  /**
-   * Custom error message when value is after `max`.
-   */
+  /** Custom error message when value is after `max`. */
   readonly maxMessage?: string;
-
-  /**
-   * Requires the date/time to be in the future relative to validation time.
-   */
+  /** Requires the date/time to be in the future relative to validation time. */
   readonly future?: boolean;
-  /**
-   * Custom error message when value is not in the future.
-   */
+  /** Custom error message when value is not in the future. */
   readonly futureMessage?: string;
-
-  /**
-   * Requires the date/time to be in the past relative to validation time.
-   */
+  /** Requires the date/time to be in the past relative to validation time. */
   readonly past?: boolean;
-  /**
-   * Custom error message when value is not in the past.
-   */
+  /** Custom error message when value is not in the past. */
   readonly pastMessage?: string;
-
-  /**
-   * Requires the date to be an official working business day.
-   */
+  /** Requires the date to be an official working business day. */
   readonly businessDay?:
     boolean | HolidayTarget | readonly HolidayTarget[] | BusinessDaysOptions;
-  /**
-   * Custom error message when value is not a business day.
-   */
+  /** Custom error message when value is not a business day. */
   readonly businessDayMessage?: string;
-
-  /**
-   * Requires the date to NOT be an official statutory public holiday.
-   */
+  /** Requires the date to NOT be an official statutory public holiday. */
   readonly notPublicHoliday?: HolidayTarget | readonly HolidayTarget[];
-  /**
-   * Custom error message when value falls on a public holiday.
-   */
+  /** Custom error message when value falls on a public holiday. */
   readonly notPublicHolidayMessage?: string;
-
-  /**
-   * Requires the date to fall on a weekend.
-   */
+  /** Requires the date to fall on a weekend. */
   readonly weekend?: boolean;
-  /**
-   * Custom error message when value is not on a weekend.
-   */
+  /** Custom error message when value is not on a weekend. */
   readonly weekendMessage?: string;
-
-  /**
-   * Requires the date to fall on a weekday (Monday-Friday).
-   */
+  /** Requires the date to fall on a weekday (Monday-Friday). */
   readonly weekday?: boolean;
-  /**
-   * Custom error message when value is not on a weekday.
-   */
+  /** Custom error message when value is not on a weekday. */
   readonly weekdayMessage?: string;
-
-  /**
-   * Custom error message when input cannot be parsed into a valid date/time.
-   */
+  /** Custom error message when input cannot be parsed into a valid date/time. */
   readonly invalidMessage?: string;
 }
 
@@ -147,10 +117,10 @@ export function toZonedDateTime(timeZone: string = "UTC") {
 export function chroneraFuture(
   message: string = "Date and time must be in the future",
 ) {
-  return v.check((c: Chronera) => {
-    const now = chronera();
-    return c.toInstant().epochMilliseconds > now.toInstant().epochMilliseconds;
-  }, message);
+  return v.check(
+    (c: Chronera) => c.toInstant().epochMilliseconds > getNowDate().getTime(),
+    message,
+  );
 }
 
 /**
@@ -159,10 +129,10 @@ export function chroneraFuture(
 export function chroneraPast(
   message: string = "Date and time must be in the past",
 ) {
-  return v.check((c: Chronera) => {
-    const now = chronera();
-    return c.toInstant().epochMilliseconds < now.toInstant().epochMilliseconds;
-  }, message);
+  return v.check(
+    (c: Chronera) => c.toInstant().epochMilliseconds < getNowDate().getTime(),
+    message,
+  );
 }
 
 /**
@@ -172,10 +142,10 @@ export function chroneraMin(
   min: DateOrCalendarDate | string | Date | Chronera,
   message?: string,
 ) {
-  const minC = min instanceof Chronera ? min : chronera(min as ChroneraInput);
+  const { ld: minLd } = resolveMinMaxDates(min);
   return v.check(
-    (c: Chronera) => !isBefore(c.toLocalDate(), minC.toLocalDate()),
-    message ?? `Date must be on or after ${minC.format("yyyy-MM-dd")}`,
+    (c: Chronera) => !isBefore(c.toLocalDate(), minLd),
+    message ?? `Date must be on or after ${formatPrimitiveIsoDate(minLd)}`,
   );
 }
 
@@ -186,10 +156,10 @@ export function chroneraMax(
   max: DateOrCalendarDate | string | Date | Chronera,
   message?: string,
 ) {
-  const maxC = max instanceof Chronera ? max : chronera(max as ChroneraInput);
+  const { ld: maxLd } = resolveMinMaxDates(max);
   return v.check(
-    (c: Chronera) => !isAfter(c.toLocalDate(), maxC.toLocalDate()),
-    message ?? `Date must be on or before ${maxC.format("yyyy-MM-dd")}`,
+    (c: Chronera) => !isAfter(c.toLocalDate(), maxLd),
+    message ?? `Date must be on or before ${formatPrimitiveIsoDate(maxLd)}`,
   );
 }
 
@@ -245,54 +215,81 @@ export function chroneraWeekday(
 
 /**
  * Creates a Valibot schema that parses date/time inputs and transforms them into an immutable `Chronera` instance.
- *
- * @example
- * ```ts
- * import * as v from "valibot";
- * import { vChronera } from "@intech-software/chronera/valibot";
- *
- * const bookingSchema = v.object({
- *   appointmentDate: vChronera({
- *     future: true,
- *     businessDay: ["TH", "SG"],
- *     min: "2026-10-15",
- *   }),
- * });
- * ```
  */
 export function vChronera(
   options: VChroneraOptions = {},
 ): v.GenericSchema<unknown, Chronera> {
-  const actions: readonly unknown[] = [
-    toChronera(options.invalidMessage),
-    ...(options.future ? [chroneraFuture(options.futureMessage)] : []),
-    ...(options.past ? [chroneraPast(options.pastMessage)] : []),
-    ...(options.min !== undefined
-      ? [chroneraMin(options.min, options.minMessage)]
-      : []),
-    ...(options.max !== undefined
-      ? [chroneraMax(options.max, options.maxMessage)]
-      : []),
-    ...(options.businessDay
-      ? [chroneraBusinessDay(options.businessDay, options.businessDayMessage)]
-      : []),
-    ...(options.notPublicHoliday
-      ? [
-          chroneraNotPublicHoliday(
-            options.notPublicHoliday,
-            options.notPublicHolidayMessage,
-          ),
-        ]
-      : []),
-    ...(options.weekend ? [chroneraWeekend(options.weekendMessage)] : []),
-    ...(options.weekday ? [chroneraWeekday(options.weekdayMessage)] : []),
-  ];
-
   return (
     v.pipe as unknown as (
       ...args: readonly unknown[]
     ) => v.GenericSchema<unknown, Chronera>
-  )(v.unknown(), ...actions);
+  )(
+    v.unknown(),
+    v.rawTransform(({ dataset, addIssue, NEVER }) => {
+      if (dataset.value === null || dataset.value === undefined) {
+        addIssue({ message: options.invalidMessage ?? "Expected date input" });
+        return NEVER;
+      }
+      let c: Chronera;
+      try {
+        c =
+          dataset.value instanceof Chronera
+            ? dataset.value
+            : chronera(dataset.value as ChroneraInput);
+      } catch (err) {
+        addIssue({
+          message:
+            options.invalidMessage ??
+            (err instanceof Error ? err.message : "Invalid date input"),
+        });
+        return NEVER;
+      }
+      collectPrimitiveConstraintIssues(
+        c.toLocalDate(),
+        c.toInstant(),
+        options,
+        (message) => addIssue({ message }),
+      );
+      return c;
+    }),
+  );
+}
+
+function createPrimitiveValibotSchema<T>(
+  options: VChroneraOptions,
+  mapper: (prim: ReturnType<typeof resolvePrimitiveInput>) => T,
+): v.GenericSchema<unknown, T> {
+  return (
+    v.pipe as unknown as (
+      ...args: readonly unknown[]
+    ) => v.GenericSchema<unknown, T>
+  )(
+    v.unknown(),
+    v.rawTransform(({ dataset, addIssue, NEVER }) => {
+      if (dataset.value === null || dataset.value === undefined) {
+        addIssue({ message: options.invalidMessage ?? "Expected date input" });
+        return NEVER;
+      }
+      let prim: ReturnType<typeof resolvePrimitiveInput>;
+      try {
+        prim = resolvePrimitiveInput(dataset.value);
+      } catch (err) {
+        addIssue({
+          message:
+            options.invalidMessage ??
+            (err instanceof Error ? err.message : "Invalid date input"),
+        });
+        return NEVER;
+      }
+      collectPrimitiveConstraintIssues(
+        primitiveToLocalDate(prim),
+        primitiveToInstant(prim),
+        options,
+        (message) => addIssue({ message }),
+      );
+      return mapper(prim);
+    }),
+  );
 }
 
 /**
@@ -301,11 +298,9 @@ export function vChronera(
 export function vLocalDate(
   options: VChroneraOptions = {},
 ): v.GenericSchema<unknown, LocalDate> {
-  return (
-    v.pipe as unknown as (
-      ...args: readonly unknown[]
-    ) => v.GenericSchema<unknown, LocalDate>
-  )(vChronera(options), toLocalDate());
+  return createPrimitiveValibotSchema(options, (prim) =>
+    primitiveToLocalDate(prim),
+  );
 }
 
 /**
@@ -314,11 +309,9 @@ export function vLocalDate(
 export function vInstant(
   options: VChroneraOptions = {},
 ): v.GenericSchema<unknown, Instant> {
-  return (
-    v.pipe as unknown as (
-      ...args: readonly unknown[]
-    ) => v.GenericSchema<unknown, Instant>
-  )(vChronera(options), toInstant());
+  return createPrimitiveValibotSchema(options, (prim) =>
+    primitiveToInstant(prim),
+  );
 }
 
 /**
@@ -328,9 +321,7 @@ export function vZonedDateTime(
   timeZone: string = "UTC",
   options: VChroneraOptions = {},
 ): v.GenericSchema<unknown, ZonedDateTime> {
-  return (
-    v.pipe as unknown as (
-      ...args: readonly unknown[]
-    ) => v.GenericSchema<unknown, ZonedDateTime>
-  )(vChronera(options), toZonedDateTime(timeZone));
+  return createPrimitiveValibotSchema(options, (prim) =>
+    primitiveToZonedDateTime(prim, timeZone),
+  );
 }

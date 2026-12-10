@@ -3,6 +3,10 @@ import {
   resolveJapaneseEra,
 } from "../../calendar/japanese/index.js";
 import { formatNumberWithSystem } from "../../locale/numbering-system.js";
+export {
+  formatThaiShortDatePreset,
+  formatThaiSlashDatePreset,
+} from "./thai-official.js";
 
 import type { CalendarDate, NumberingSystemId } from "../../public-types.js";
 
@@ -10,7 +14,6 @@ export interface WorldPresetOptions {
   readonly numberingSystem?: NumberingSystemId;
 }
 
-// English
 const EN_MONTHS = [
   "January",
   "February",
@@ -36,7 +39,6 @@ const EN_WEEKDAYS = [
   "Saturday",
 ] as const;
 
-// German (DIN 5008)
 const DE_MONTHS = [
   "Januar",
   "Februar",
@@ -62,7 +64,6 @@ const DE_WEEKDAYS = [
   "Samstag",
 ] as const;
 
-// French (AFNOR)
 const FR_MONTHS = [
   "janvier",
   "février",
@@ -88,7 +89,6 @@ const FR_WEEKDAYS = [
   "samedi",
 ] as const;
 
-// Spanish (RAE)
 const ES_MONTHS = [
   "enero",
   "febrero",
@@ -114,7 +114,6 @@ const ES_WEEKDAYS = [
   "sábado",
 ] as const;
 
-// Chinese (GB/T 7408)
 const ZH_WEEKDAYS = [
   "星期日",
   "星期一",
@@ -125,7 +124,6 @@ const ZH_WEEKDAYS = [
   "星期六",
 ] as const;
 
-// Arabic
 const AR_GREGORIAN_MONTHS = [
   "يناير",
   "فبراير",
@@ -151,43 +149,53 @@ export const AR_WEEKDAYS = [
   "السبت",
 ] as const;
 
-const THAI_SHORT_MONTHS = [
-  "ม.ค.",
-  "ก.พ.",
-  "มี.ค.",
-  "เม.ย.",
-  "พ.ค.",
-  "มิ.ย.",
-  "ก.ค.",
-  "ส.ค.",
-  "ก.ย.",
-  "ต.ค.",
-  "พ.ย.",
-  "ธ.ค.",
-] as const;
-
 function getDowIndex(absoluteDay: number): number {
-  // 1970-01-01 was Thursday (index 4 in [Sun=0, Mon=1, Tue=2, Wed=3, Thu=4, Fri=5, Sat=6])
   return (((absoluteDay + 4) % 7) + 7) % 7;
 }
 
 function pad2(n: number, numberingSystem: NumberingSystemId): string {
   const str = String(n).padStart(2, "0");
-  if (numberingSystem === "latn") return str;
-  return formatNumberWithSystem(Number(str), numberingSystem);
+  return numberingSystem === "latn"
+    ? str
+    : formatNumberWithSystem(Number(str), numberingSystem);
 }
 
-// --- US English ---
-export function formatUsStandardPreset(
+function formatNumericDate(
   date: CalendarDate,
-  _absDay: number,
-  options: WorldPresetOptions = {},
+  order: "mdy" | "dmy" | "ymd",
+  sep: string,
+  options: WorldPresetOptions,
 ): string {
   const ns = options.numberingSystem ?? "latn";
   const m = pad2(date.month ?? 1, ns);
   const d = pad2(date.day, ns);
   const y = formatNumberWithSystem(date.year, ns);
-  return `${m}/${d}/${y}`;
+  if (order === "mdy") return `${m}${sep}${d}${sep}${y}`;
+  if (order === "ymd") return `${y}${sep}${m}${sep}${d}`;
+  return `${d}${sep}${m}${sep}${y}`;
+}
+
+function numParts(
+  date: CalendarDate,
+  options: WorldPresetOptions,
+  defNs: NumberingSystemId = "latn",
+) {
+  const ns = options.numberingSystem ?? defNs;
+  return {
+    dayStr: formatNumberWithSystem(date.day, ns),
+    monthIndex: (date.month ?? 1) - 1,
+    monthNumStr: formatNumberWithSystem(date.month ?? 1, ns),
+    yearStr: formatNumberWithSystem(date.year, ns),
+  };
+}
+
+// --- US & UK English ---
+export function formatUsStandardPreset(
+  date: CalendarDate,
+  _absDay: number,
+  options: WorldPresetOptions = {},
+): string {
+  return formatNumericDate(date, "mdy", "/", options);
 }
 
 export function formatUsLongPreset(
@@ -195,11 +203,8 @@ export function formatUsLongPreset(
   _absDay: number,
   options: WorldPresetOptions = {},
 ): string {
-  const ns = options.numberingSystem ?? "latn";
-  const monthName = EN_MONTHS[(date.month ?? 1) - 1]!;
-  const dayStr = formatNumberWithSystem(date.day, ns);
-  const yearStr = formatNumberWithSystem(date.year, ns);
-  return `${monthName} ${dayStr}, ${yearStr}`;
+  const { dayStr, monthIndex, yearStr } = numParts(date, options);
+  return `${EN_MONTHS[monthIndex]!} ${dayStr}, ${yearStr}`;
 }
 
 export function formatUsWithWeekdayPreset(
@@ -207,22 +212,15 @@ export function formatUsWithWeekdayPreset(
   absDay: number,
   options: WorldPresetOptions = {},
 ): string {
-  const weekday = EN_WEEKDAYS[getDowIndex(absDay)]!;
-  const base = formatUsLongPreset(date, absDay, options);
-  return `${weekday}, ${base}`;
+  return `${EN_WEEKDAYS[getDowIndex(absDay)]!}, ${formatUsLongPreset(date, absDay, options)}`;
 }
 
-// --- UK English ---
 export function formatUkStandardPreset(
   date: CalendarDate,
   _absDay: number,
   options: WorldPresetOptions = {},
 ): string {
-  const ns = options.numberingSystem ?? "latn";
-  const d = pad2(date.day, ns);
-  const m = pad2(date.month ?? 1, ns);
-  const y = formatNumberWithSystem(date.year, ns);
-  return `${d}/${m}/${y}`;
+  return formatNumericDate(date, "dmy", "/", options);
 }
 
 export function formatUkLongPreset(
@@ -230,11 +228,8 @@ export function formatUkLongPreset(
   _absDay: number,
   options: WorldPresetOptions = {},
 ): string {
-  const ns = options.numberingSystem ?? "latn";
-  const dayStr = formatNumberWithSystem(date.day, ns);
-  const monthName = EN_MONTHS[(date.month ?? 1) - 1]!;
-  const yearStr = formatNumberWithSystem(date.year, ns);
-  return `${dayStr} ${monthName} ${yearStr}`;
+  const { dayStr, monthIndex, yearStr } = numParts(date, options);
+  return `${dayStr} ${EN_MONTHS[monthIndex]!} ${yearStr}`;
 }
 
 export function formatUkWithWeekdayPreset(
@@ -242,9 +237,7 @@ export function formatUkWithWeekdayPreset(
   absDay: number,
   options: WorldPresetOptions = {},
 ): string {
-  const weekday = EN_WEEKDAYS[getDowIndex(absDay)]!;
-  const base = formatUkLongPreset(date, absDay, options);
-  return `${weekday}, ${base}`;
+  return `${EN_WEEKDAYS[getDowIndex(absDay)]!}, ${formatUkLongPreset(date, absDay, options)}`;
 }
 
 // --- German (DIN 5008) ---
@@ -253,11 +246,7 @@ export function formatGermanDinStandardPreset(
   _absDay: number,
   options: WorldPresetOptions = {},
 ): string {
-  const ns = options.numberingSystem ?? "latn";
-  const d = pad2(date.day, ns);
-  const m = pad2(date.month ?? 1, ns);
-  const y = formatNumberWithSystem(date.year, ns);
-  return `${d}.${m}.${y}`;
+  return formatNumericDate(date, "dmy", ".", options);
 }
 
 export function formatGermanLongPreset(
@@ -265,11 +254,8 @@ export function formatGermanLongPreset(
   _absDay: number,
   options: WorldPresetOptions = {},
 ): string {
-  const ns = options.numberingSystem ?? "latn";
-  const dayStr = formatNumberWithSystem(date.day, ns);
-  const monthName = DE_MONTHS[(date.month ?? 1) - 1]!;
-  const yearStr = formatNumberWithSystem(date.year, ns);
-  return `${dayStr}. ${monthName} ${yearStr}`;
+  const { dayStr, monthIndex, yearStr } = numParts(date, options);
+  return `${dayStr}. ${DE_MONTHS[monthIndex]!} ${yearStr}`;
 }
 
 export function formatGermanWithWeekdayPreset(
@@ -277,9 +263,7 @@ export function formatGermanWithWeekdayPreset(
   absDay: number,
   options: WorldPresetOptions = {},
 ): string {
-  const weekday = DE_WEEKDAYS[getDowIndex(absDay)]!;
-  const base = formatGermanLongPreset(date, absDay, options);
-  return `${weekday}, ${base}`;
+  return `${DE_WEEKDAYS[getDowIndex(absDay)]!}, ${formatGermanLongPreset(date, absDay, options)}`;
 }
 
 // --- French (AFNOR) ---
@@ -288,11 +272,7 @@ export function formatFrenchStandardPreset(
   _absDay: number,
   options: WorldPresetOptions = {},
 ): string {
-  const ns = options.numberingSystem ?? "latn";
-  const d = pad2(date.day, ns);
-  const m = pad2(date.month ?? 1, ns);
-  const y = formatNumberWithSystem(date.year, ns);
-  return `${d}/${m}/${y}`;
+  return formatNumericDate(date, "dmy", "/", options);
 }
 
 export function formatFrenchLongPreset(
@@ -300,11 +280,8 @@ export function formatFrenchLongPreset(
   _absDay: number,
   options: WorldPresetOptions = {},
 ): string {
-  const ns = options.numberingSystem ?? "latn";
-  const dayStr = formatNumberWithSystem(date.day, ns);
-  const monthName = FR_MONTHS[(date.month ?? 1) - 1]!;
-  const yearStr = formatNumberWithSystem(date.year, ns);
-  return `${dayStr} ${monthName} ${yearStr}`;
+  const { dayStr, monthIndex, yearStr } = numParts(date, options);
+  return `${dayStr} ${FR_MONTHS[monthIndex]!} ${yearStr}`;
 }
 
 export function formatFrenchWithWeekdayPreset(
@@ -312,9 +289,7 @@ export function formatFrenchWithWeekdayPreset(
   absDay: number,
   options: WorldPresetOptions = {},
 ): string {
-  const weekday = FR_WEEKDAYS[getDowIndex(absDay)]!;
-  const base = formatFrenchLongPreset(date, absDay, options);
-  return `${weekday} ${base}`;
+  return `${FR_WEEKDAYS[getDowIndex(absDay)]!} ${formatFrenchLongPreset(date, absDay, options)}`;
 }
 
 // --- Spanish (RAE) ---
@@ -323,11 +298,7 @@ export function formatSpanishStandardPreset(
   _absDay: number,
   options: WorldPresetOptions = {},
 ): string {
-  const ns = options.numberingSystem ?? "latn";
-  const d = pad2(date.day, ns);
-  const m = pad2(date.month ?? 1, ns);
-  const y = formatNumberWithSystem(date.year, ns);
-  return `${d}/${m}/${y}`;
+  return formatNumericDate(date, "dmy", "/", options);
 }
 
 export function formatSpanishLongPreset(
@@ -335,11 +306,8 @@ export function formatSpanishLongPreset(
   _absDay: number,
   options: WorldPresetOptions = {},
 ): string {
-  const ns = options.numberingSystem ?? "latn";
-  const dayStr = formatNumberWithSystem(date.day, ns);
-  const monthName = ES_MONTHS[(date.month ?? 1) - 1]!;
-  const yearStr = formatNumberWithSystem(date.year, ns);
-  return `${dayStr} de ${monthName} de ${yearStr}`;
+  const { dayStr, monthIndex, yearStr } = numParts(date, options);
+  return `${dayStr} de ${ES_MONTHS[monthIndex]!} de ${yearStr}`;
 }
 
 export function formatSpanishWithWeekdayPreset(
@@ -347,22 +315,17 @@ export function formatSpanishWithWeekdayPreset(
   absDay: number,
   options: WorldPresetOptions = {},
 ): string {
-  const weekday = ES_WEEKDAYS[getDowIndex(absDay)]!;
-  const base = formatSpanishLongPreset(date, absDay, options);
-  return `${weekday}, ${base}`;
+  return `${ES_WEEKDAYS[getDowIndex(absDay)]!}, ${formatSpanishLongPreset(date, absDay, options)}`;
 }
 
-// --- Chinese (GB/T 7408) ---
+// --- Chinese (GB/T 7408) & Japanese Seireki ---
 export function formatChineseStandardPreset(
   date: CalendarDate,
   _absDay: number,
   options: WorldPresetOptions = {},
 ): string {
-  const ns = options.numberingSystem ?? "latn";
-  const y = formatNumberWithSystem(date.year, ns);
-  const m = formatNumberWithSystem(date.month ?? 1, ns);
-  const d = formatNumberWithSystem(date.day, ns);
-  return `${y}年${m}月${d}日`;
+  const { dayStr, monthNumStr, yearStr } = numParts(date, options);
+  return `${yearStr}年${monthNumStr}月${dayStr}日`;
 }
 
 export function formatChineseWithWeekdayPreset(
@@ -370,9 +333,7 @@ export function formatChineseWithWeekdayPreset(
   absDay: number,
   options: WorldPresetOptions = {},
 ): string {
-  const base = formatChineseStandardPreset(date, absDay, options);
-  const weekday = ZH_WEEKDAYS[getDowIndex(absDay)]!;
-  return `${base} ${weekday}`;
+  return `${formatChineseStandardPreset(date, absDay, options)} ${ZH_WEEKDAYS[getDowIndex(absDay)]!}`;
 }
 
 export function formatChineseShortPreset(
@@ -380,50 +341,10 @@ export function formatChineseShortPreset(
   _absDay: number,
   options: WorldPresetOptions = {},
 ): string {
-  const ns = options.numberingSystem ?? "latn";
-  const y = formatNumberWithSystem(date.year, ns);
-  const m = pad2(date.month ?? 1, ns);
-  const d = pad2(date.day, ns);
-  return `${y}/${m}/${d}`;
+  return formatNumericDate(date, "ymd", "/", options);
 }
 
-// --- Arabic ---
-export function formatArabicGregorianPreset(
-  date: CalendarDate,
-  _absDay: number,
-  options: WorldPresetOptions = {},
-): string {
-  const ns = options.numberingSystem ?? "arab";
-  const d = formatNumberWithSystem(date.day, ns);
-  const m = AR_GREGORIAN_MONTHS[(date.month ?? 1) - 1]!;
-  const y = formatNumberWithSystem(date.year, ns);
-  return `${d} ${m} ${y} م`;
-}
-
-export function formatArabicHijriPreset(
-  date: CalendarDate,
-  _absDay: number,
-  options: WorldPresetOptions = {},
-): string {
-  const ns = options.numberingSystem ?? "arab";
-  const d = formatNumberWithSystem(date.day, ns);
-  const m = formatNumberWithSystem(date.month ?? 1, ns);
-  const y = formatNumberWithSystem(date.year, ns);
-  return `${d}/${m}/${y} هـ`;
-}
-
-// --- Japanese Extensions ---
-export function formatJapaneseSeirekiPreset(
-  date: CalendarDate,
-  _absDay: number,
-  options: WorldPresetOptions = {},
-): string {
-  const ns = options.numberingSystem ?? "latn";
-  const y = formatNumberWithSystem(date.year, ns);
-  const m = formatNumberWithSystem(date.month ?? 1, ns);
-  const d = formatNumberWithSystem(date.day, ns);
-  return `${y}年${m}月${d}日`;
-}
+export const formatJapaneseSeirekiPreset = formatChineseStandardPreset;
 
 export function formatJapaneseEraShortPreset(
   date: CalendarDate,
@@ -446,29 +367,21 @@ export function formatJapaneseEraShortPreset(
   return `${letter}${y}.${m}.${d}`;
 }
 
-// --- Thai Extensions ---
-export function formatThaiShortDatePreset(
+// --- Arabic ---
+export function formatArabicGregorianPreset(
   date: CalendarDate,
   _absDay: number,
   options: WorldPresetOptions = {},
 ): string {
-  const ns = options.numberingSystem ?? "latn";
-  const beYear = date.calendar === "buddhist" ? date.year : date.year + 543;
-  const d = formatNumberWithSystem(date.day, ns);
-  const m = THAI_SHORT_MONTHS[(date.month ?? 1) - 1]!;
-  const y = formatNumberWithSystem(beYear, ns);
-  return `${d} ${m} ${y}`;
+  const { dayStr, monthIndex, yearStr } = numParts(date, options, "arab");
+  return `${dayStr} ${AR_GREGORIAN_MONTHS[monthIndex]!} ${yearStr} م`;
 }
 
-export function formatThaiSlashDatePreset(
+export function formatArabicHijriPreset(
   date: CalendarDate,
   _absDay: number,
   options: WorldPresetOptions = {},
 ): string {
-  const ns = options.numberingSystem ?? "latn";
-  const beYear = date.calendar === "buddhist" ? date.year : date.year + 543;
-  const d = pad2(date.day, ns);
-  const m = pad2(date.month ?? 1, ns);
-  const y = formatNumberWithSystem(beYear, ns);
-  return `${d}/${m}/${y}`;
+  const { dayStr, monthNumStr, yearStr } = numParts(date, options, "arab");
+  return `${dayStr}/${monthNumStr}/${yearStr} هـ`;
 }

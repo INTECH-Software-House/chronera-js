@@ -1,4 +1,5 @@
 import { localDate } from "../core/local-date.js";
+import { resolveSuriyayatraPosition } from "../core/thai-suriyayatra.js";
 import { toJulianDayNumber } from "./julian-day.js";
 import { resolveThaiLocalDate, type ThaiDateInput } from "./thai-fiscal.js";
 
@@ -38,121 +39,6 @@ export interface ThaiLunarDate {
 const SYNODIC_MONTH = 29.53058868;
 // Reference epoch: 2000-01-06 18:14 UTC (New Moon, JDN 2451550.26)
 const REFERENCE_NEW_MOON_JDN = 2451550.26;
-
-// Anchored at BE 2563 (CE 2019/2020) เดือนอ้าย ขึ้น 1 ค่ำ (2019-11-27, JDN 2458815)
-const ANCHOR_CE_YEAR = 2020;
-const ANCHOR_MONTH1_DAY1_JDN = 2458815;
-
-// 19-year Suriyayatra Adhikamasa remainders mod 19 on Chulasakarat year (ce - 638)
-const ADHIKAMASA_REMAINDERS = new Set([1, 4, 6, 9, 12, 15, 17]);
-
-function isAdhikamasaYear(ceYear: number): boolean {
-  const c = ceYear - 638;
-  return ADHIKAMASA_REMAINDERS.has(((c % 19) + 19) % 19);
-}
-
-function rawAvoman(ceYear: number): number {
-  const c = ceYear - 638;
-  const h = Math.floor((292207 * c + 373) / 800) + 1;
-  return (11 * h + 650) % 692;
-}
-
-function isAdhikavaraYear(ceYear: number): boolean {
-  if (isAdhikamasaYear(ceYear)) return false;
-  return (
-    rawAvoman(ceYear) < 127 ||
-    (isAdhikamasaYear(ceYear - 1) && rawAvoman(ceYear - 1) < 127)
-  );
-}
-
-function getThaiLunarYearLength(ceYear: number): 354 | 355 | 384 {
-  if (isAdhikamasaYear(ceYear)) return 384;
-  return isAdhikavaraYear(ceYear) ? 355 : 354;
-}
-
-interface SuriyayatraLunarPosition {
-  readonly lunarMonth: number;
-  readonly isLeapMonth: boolean;
-  readonly isLeapMonthYear: boolean;
-  readonly isExtraDayYear: boolean;
-  readonly monthLength: 29 | 30;
-  readonly dayInMonth: number; // 1..30
-}
-
-function resolveSuriyayatraPosition(jdn: number): SuriyayatraLunarPosition {
-  let year = ANCHOR_CE_YEAR;
-  let yearStartJdn = ANCHOR_MONTH1_DAY1_JDN;
-
-  if (jdn >= yearStartJdn) {
-    while (jdn >= yearStartJdn + getThaiLunarYearLength(year)) {
-      yearStartJdn += getThaiLunarYearLength(year);
-      year++;
-    }
-  } else {
-    while (jdn < yearStartJdn) {
-      year--;
-      yearStartJdn -= getThaiLunarYearLength(year);
-    }
-  }
-
-  const isLeapMonthYear = isAdhikamasaYear(year);
-  const isExtraDayYear = isAdhikavaraYear(year);
-  let remaining = jdn - yearStartJdn;
-
-  // Thai months 1..12: odd months = 29 days (except Month 7 = 30 in Adhikavara),
-  // even months = 30 days (with Month 8 occurring twice in Adhikamasa).
-  for (let m = 1; m <= 12; m++) {
-    if (m === 8 && isLeapMonthYear) {
-      // First 8th month (เดือน 8 แรก, 30 days)
-      if (remaining < 30) {
-        return {
-          lunarMonth: 8,
-          isLeapMonth: false,
-          isLeapMonthYear,
-          isExtraDayYear,
-          monthLength: 30,
-          dayInMonth: remaining + 1,
-        };
-      }
-      remaining -= 30;
-      // Second 8th month (เดือน 8 หลัง, 30 days)
-      if (remaining < 30) {
-        return {
-          lunarMonth: 8,
-          isLeapMonth: true,
-          isLeapMonthYear,
-          isExtraDayYear,
-          monthLength: 30,
-          dayInMonth: remaining + 1,
-        };
-      }
-      remaining -= 30;
-      continue;
-    }
-
-    const len: 29 | 30 = m % 2 === 0 || (m === 7 && isExtraDayYear) ? 30 : 29;
-    if (remaining < len) {
-      return {
-        lunarMonth: m,
-        isLeapMonth: false,
-        isLeapMonthYear,
-        isExtraDayYear,
-        monthLength: len,
-        dayInMonth: remaining + 1,
-      };
-    }
-    remaining -= len;
-  }
-
-  return {
-    lunarMonth: 12,
-    isLeapMonth: false,
-    isLeapMonthYear,
-    isExtraDayYear,
-    monthLength: 30,
-    dayInMonth: 30,
-  };
-}
 
 /**
  * Calculates Thai Buddhist Lunar Calendar (ปฏิทินจันทรคติไทย ตามหลักคัมภีร์สุริยยาตร์)

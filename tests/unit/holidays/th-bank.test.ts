@@ -158,5 +158,22 @@ describe("Bank of Thailand (BOT / ธปท.) Financial Holidays Calendar", () =
       expect(isBankHoliday("2029-04-17", "TH")).toBe(true);
       expect(isPublicHoliday("2029-04-17", "TH")).toBe(true);
     });
+
+    it("computes unlimited Suriyayatra Buddhist holidays beyond 2035 and before 2020", () => {
+      // Future years (e.g. 2036, 2040, 2050) should resolve Makha, Visakha, Asarnha & Khao Phansa dynamically
+      for (const year of [2018, 2036, 2040, 2050]) {
+        const civil = getBankHolidays(year, "TH");
+        expect(civil.some((h) => h.id === "th-bank-makha-bucha")).toBe(true);
+        expect(civil.some((h) => h.id === "th-bank-visakha-bucha")).toBe(true);
+        expect(civil.some((h) => h.id === "th-bank-asarnha-bucha")).toBe(true);
+      }
+
+      // Specific Suriyayatra verification for 2036: Makha Feb 12, Visakha May 10, Asarnha Jul 8
+      expect(isPublicHoliday("2036-02-12", "TH")).toBe(true);
+      expect(isPublicHoliday("2036-05-10", "TH")).toBe(true);
+      expect(isPublicHoliday("2036-07-08", "TH")).toBe(true);
+      expect(isPublicHoliday("2036-07-09", "TH")).toBe(true); // Khao Phansa
+      expect(isBankHoliday("2036-07-09", "TH")).toBe(false); // Banks open on Khao Phansa
+    });
   });
 });

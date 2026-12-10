@@ -10,7 +10,11 @@ export {
   formatJapaneseOfficialWithWeekdayPreset,
 } from "./presets/japanese-official.js";
 export { formatTaiwanOfficialPreset } from "./presets/taiwan-official.js";
-export { formatThaiOfficialPreset } from "./presets/thai-official.js";
+export {
+  formatThaiOfficialPreset,
+  formatThaiShortDatePreset,
+  formatThaiSlashDatePreset,
+} from "./presets/thai-official.js";
 export {
   formatArabicGregorianPreset,
   formatArabicHijriPreset,
@@ -28,8 +32,6 @@ export {
   formatSpanishLongPreset,
   formatSpanishStandardPreset,
   formatSpanishWithWeekdayPreset,
-  formatThaiShortDatePreset,
-  formatThaiSlashDatePreset,
   formatUkLongPreset,
   formatUkStandardPreset,
   formatUkWithWeekdayPreset,

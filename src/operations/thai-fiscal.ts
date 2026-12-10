@@ -30,7 +30,7 @@ export interface ThaiFiscalYearInfo {
 }
 
 export type ThaiTaxForm =
-  "PND1" | "PND3" | "PND53" | "PP30" | "PND50" | "PND51";
+  "PND1" | "PND3" | "PND53" | "PP30" | "PND50" | "PND51" | "PND90" | "PND91";
 
 export interface TaxDeadlineOptions {
   readonly eFiling?: boolean;
@@ -202,11 +202,12 @@ export function getThaiFiscalYearRange(fiscalYear: number): {
 export function getTaxFilingDeadline(
   taxForm: ThaiTaxForm,
   taxYear: number,
-  taxPeriod: number,
+  taxPeriod: number = 1,
   options: TaxDeadlineOptions = {},
 ): TaxFilingDeadlineResult {
   const isEFiling = options.eFiling ?? false;
   const calendarType = options.calendar ?? "civil";
+  const yearCE = taxYear > 2400 ? taxYear - 543 : taxYear;
 
   let standardDeadline: LocalDate;
   let description = "";
@@ -217,7 +218,7 @@ export function getTaxFilingDeadline(
     case "PND53": {
       // Monthly withholding tax on transactions of month `taxPeriod`
       // Paper due: 7th of following month. e-Filing due: 15th of following month (+8 days).
-      let dueYear = taxYear;
+      let dueYear = yearCE;
       let dueMonth = taxPeriod + 1;
       if (dueMonth > 12) {
         dueMonth = 1;
@@ -225,13 +226,13 @@ export function getTaxFilingDeadline(
       }
       const dueDay = isEFiling ? 15 : 7;
       standardDeadline = localDate(dueYear, dueMonth, dueDay);
-      description = `${taxForm} (ภาษีหัก ณ ที่จ่าย ประจำเดือน ${taxPeriod}/${taxYear})`;
+      description = `${taxForm} (ภาษีหัก ณ ที่จ่าย ประจำเดือน ${taxPeriod}/${yearCE})`;
       break;
     }
     case "PP30": {
       // Monthly VAT on transactions of month `taxPeriod`
       // Paper due: 15th of following month. e-Filing due: 23rd of following month (+8 days).
-      let dueYear = taxYear;
+      let dueYear = yearCE;
       let dueMonth = taxPeriod + 1;
       if (dueMonth > 12) {
         dueMonth = 1;
@@ -239,25 +240,36 @@ export function getTaxFilingDeadline(
       }
       const dueDay = isEFiling ? 23 : 15;
       standardDeadline = localDate(dueYear, dueMonth, dueDay);
-      description = `ภ.พ. 30 (ภาษีมูลค่าเพิ่ม ประจำเดือน ${taxPeriod}/${taxYear})`;
+      description = `ภ.พ. 30 (ภาษีมูลค่าเพิ่ม ประจำเดือน ${taxPeriod}/${yearCE})`;
       break;
     }
     case "PND50": {
       // Annual Corporate Income Tax: due within 150 days of accounting closing (default Dec 31).
       // Paper due: 150 days after Dec 31. e-Filing: +8 days.
-      const yearEnd = localDate(taxYear, 12, 31);
+      const yearEnd = localDate(yearCE, 12, 31);
       const paperDue = addDays(yearEnd, 150);
       standardDeadline = isEFiling ? addDays(paperDue, 8) : paperDue;
-      description = `ภ.ง.ด. 50 (ภาษีเงินได้นิติบุคคลประจำปี รอบบัญชีสิ้นสุด ${taxYear})`;
+      description = `ภ.ง.ด. 50 (ภาษีเงินได้นิติบุคคลประจำปี รอบบัญชีสิ้นสุด ${yearCE})`;
       break;
     }
     case "PND51": {
       // Half-Year Corporate Income Tax: due within 2 months after end of first 6 months (June 30).
       // Paper due: Aug 31. e-Filing: +8 days (Sep 8).
       standardDeadline = isEFiling
-        ? localDate(taxYear, 9, 8)
-        : localDate(taxYear, 8, 31);
-      description = `ภ.ง.ด. 51 (ภาษีเงินได้นิติบุคคลครึ่งรอบปี ${taxYear})`;
+        ? localDate(yearCE, 9, 8)
+        : localDate(yearCE, 8, 31);
+      description = `ภ.ง.ด. 51 (ภาษีเงินได้นิติบุคคลครึ่งรอบปี ${yearCE})`;
+      break;
+    }
+    case "PND90":
+    case "PND91": {
+      // Annual Personal Income Tax Return: Paper due March 31 of year following taxYear;
+      // e-Filing extended +8 days to April 8 of following year.
+      standardDeadline = isEFiling
+        ? localDate(yearCE + 1, 4, 8)
+        : localDate(yearCE + 1, 3, 31);
+      const label = taxForm === "PND90" ? "ภ.ง.ด. 90" : "ภ.ง.ด. 91";
+      description = `${label} (ภาษีเงินได้บุคคลธรรมดา ประจำปีภาษี ${yearCE})`;
       break;
     }
   }
@@ -278,7 +290,7 @@ export function getTaxFilingDeadline(
 
   return {
     taxForm,
-    taxYear,
+    taxYear: yearCE,
     taxPeriod,
     standardDeadline,
     adjustedDeadline,

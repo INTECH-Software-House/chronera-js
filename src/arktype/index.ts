@@ -1,18 +1,19 @@
 import { type, type Traversal } from "arktype";
 import { Chronera, chronera } from "../chronera.js";
-import { isAfter, isBefore } from "../operations/convenience.js";
 import {
-  isBusinessDay,
-  isWeekend,
-  isWeekday,
-} from "../operations/business-days.js";
+  primitiveToInstant,
+  primitiveToLocalDate,
+  primitiveToZonedDateTime,
+  resolvePrimitiveInput,
+} from "../operations/resolve-primitive.js";
+import { collectPrimitiveConstraintIssues } from "../operations/validate-schema-options.js";
 
 import type {
   DateOrCalendarDate,
   Instant,
   LocalDate,
 } from "../public-types.js";
-import type { CountryCode } from "../holidays/types.js";
+import type { HolidayTarget } from "../holidays/types.js";
 
 export interface ArkTypeChroneraOptions {
   readonly min?: DateOrCalendarDate | Chronera | string;
@@ -24,21 +25,33 @@ export interface ArkTypeChroneraOptions {
   readonly weekend?: boolean;
 }
 
-function resolveToChronera(val: unknown): Chronera | null {
-  if (val instanceof Chronera) return val;
-  if (
-    typeof val === "string" ||
-    typeof val === "number" ||
-    val instanceof Date ||
-    (typeof val === "object" && val !== null && "kind" in val)
-  ) {
-    try {
-      return chronera(val as string);
-    } catch {
-      return null;
-    }
+function tryResolvePrimitive(
+  val: unknown,
+): ReturnType<typeof resolvePrimitiveInput> | null {
+  if (val === null || val === undefined) return null;
+  try {
+    return resolvePrimitiveInput(val);
+  } catch {
+    return null;
   }
-  return null;
+}
+
+function toConstraintOptions(options: ArkTypeChroneraOptions) {
+  return {
+    ...(options.min !== undefined ? { min: options.min } : {}),
+    ...(options.max !== undefined ? { max: options.max } : {}),
+    ...(options.future !== undefined ? { future: options.future } : {}),
+    ...(options.past !== undefined ? { past: options.past } : {}),
+    ...(options.weekday !== undefined ? { weekday: options.weekday } : {}),
+    ...(options.weekend !== undefined ? { weekend: options.weekend } : {}),
+    ...(options.businessDay
+      ? {
+          businessDay: (typeof options.businessDay === "string"
+            ? options.businessDay
+            : "TH") as HolidayTarget,
+        }
+      : {}),
+  };
 }
 
 /**
@@ -46,80 +59,57 @@ function resolveToChronera(val: unknown): Chronera | null {
  */
 export function aChronera(options: ArkTypeChroneraOptions = {}) {
   return type("unknown").pipe((val: unknown, ctx: Traversal) => {
-    const c = resolveToChronera(val);
-    if (!c) {
+    const prim = tryResolvePrimitive(val);
+    if (!prim) {
       return ctx.error({
         code: "predicate",
         expected: "a valid Chronera date, ISO string, Date, or timestamp",
       });
     }
 
-    if (options.min !== undefined) {
-      const minC = chronera(options.min);
-      if (isBefore(c.toLocalDate(), minC.toLocalDate())) {
-        return ctx.error({
-          code: "predicate",
-          expected: `a date on or after ${minC.format("yyyy-MM-dd")}`,
-        });
-      }
+    const errors: string[] = [];
+    collectPrimitiveConstraintIssues(
+      primitiveToLocalDate(prim),
+      primitiveToInstant(prim),
+      toConstraintOptions(options),
+      (msg) => errors.push(msg),
+    );
+    if (errors.length > 0) {
+      return ctx.error({ code: "predicate", expected: errors[0]! });
     }
 
-    if (options.max !== undefined) {
-      const maxC = chronera(options.max);
-      if (isAfter(c.toLocalDate(), maxC.toLocalDate())) {
-        return ctx.error({
-          code: "predicate",
-          expected: `a date on or before ${maxC.format("yyyy-MM-dd")}`,
-        });
-      }
-    }
+    return val instanceof Chronera ? val : chronera(val as string);
+  });
+}
 
-    if (options.future) {
-      const now = chronera();
-      if (!isAfter(c.toLocalDate(), now.toLocalDate())) {
-        return ctx.error({
-          code: "predicate",
-          expected: "a future date",
-        });
-      }
-    }
-
-    if (options.past) {
-      const now = chronera();
-      if (!isBefore(c.toLocalDate(), now.toLocalDate())) {
-        return ctx.error({
-          code: "predicate",
-          expected: "a past date",
-        });
-      }
-    }
-
-    if (options.businessDay) {
-      const cal =
-        typeof options.businessDay === "string" ? options.businessDay : "TH";
-      if (!isBusinessDay(c.toLocalDate(), { holidays: cal as CountryCode })) {
-        return ctx.error({
-          code: "predicate",
-          expected: `a working business day in calendar ${cal}`,
-        });
-      }
-    }
-
-    if (options.weekend && !isWeekend(c.toLocalDate())) {
+function createPrimitiveArkTypeSchema<T>(
+  options: ArkTypeChroneraOptions,
+  mapper: (prim: ReturnType<typeof resolvePrimitiveInput>) => T,
+) {
+  return type("unknown").pipe((val: unknown, ctx: Traversal): T => {
+    const prim = tryResolvePrimitive(val);
+    if (!prim) {
       return ctx.error({
         code: "predicate",
-        expected: "a weekend date (Saturday or Sunday)",
-      });
+        expected: "a valid Chronera date, ISO string, Date, or timestamp",
+      }) as unknown as T;
     }
 
-    if (options.weekday && !isWeekday(c.toLocalDate())) {
+    const errors: string[] = [];
+    collectPrimitiveConstraintIssues(
+      primitiveToLocalDate(prim),
+      primitiveToInstant(prim),
+      toConstraintOptions(options),
+      (msg) => errors.push(msg),
+    );
+    if (errors.length > 0) {
       return ctx.error({
         code: "predicate",
-        expected: "a weekday date (Monday through Friday)",
-      });
+        expected: errors[0]!,
+      }) as unknown as T;
     }
 
-    return c;
+    return mapper(prim);
   });
 }
 
@@ -127,53 +117,56 @@ export function aChronera(options: ArkTypeChroneraOptions = {}) {
  * ArkType Schema transforming valid inputs into domain LocalDate.
  */
 export function aLocalDate(options: ArkTypeChroneraOptions = {}) {
-  return aChronera(options).pipe((c: Chronera) => c.toLocalDate());
+  return createPrimitiveArkTypeSchema(options, (p) => primitiveToLocalDate(p));
 }
 
 /**
  * ArkType Schema transforming valid inputs into domain Instant.
  */
 export function aInstant(options: ArkTypeChroneraOptions = {}) {
-  return aChronera(options).pipe((c: Chronera) => c.toInstant());
+  return createPrimitiveArkTypeSchema(options, (p) => primitiveToInstant(p));
 }
 
 /**
  * ArkType Schema transforming valid inputs into domain ZonedDateTime.
  */
 export function aZonedDateTime(options: ArkTypeChroneraOptions = {}) {
-  return aChronera(options).pipe((c: Chronera) => c.toZonedDateTime());
+  return createPrimitiveArkTypeSchema(options, (p) =>
+    primitiveToZonedDateTime(p),
+  );
 }
 
 // Standalone pipe transformation functions
 export const toChronera = (val: unknown, ctx: Traversal): Chronera => {
-  const c = resolveToChronera(val);
-  if (!c) {
+  if (val instanceof Chronera) return val;
+  const prim = tryResolvePrimitive(val);
+  if (!prim) {
     return ctx.error({
       code: "predicate",
       expected: "a valid Chronera date",
     }) as unknown as Chronera;
   }
-  return c;
+  return chronera(prim);
 };
 
 export const toLocalDate = (val: unknown, ctx: Traversal): LocalDate => {
-  const c = resolveToChronera(val);
-  if (!c) {
+  const prim = tryResolvePrimitive(val);
+  if (!prim) {
     return ctx.error({
       code: "predicate",
       expected: "a valid Chronera date",
     }) as unknown as LocalDate;
   }
-  return c.toLocalDate();
+  return primitiveToLocalDate(prim);
 };
 
 export const toInstant = (val: unknown, ctx: Traversal): Instant => {
-  const c = resolveToChronera(val);
-  if (!c) {
+  const prim = tryResolvePrimitive(val);
+  if (!prim) {
     return ctx.error({
       code: "predicate",
       expected: "a valid Chronera date",
     }) as unknown as Instant;
   }
-  return c.toInstant();
+  return primitiveToInstant(prim);
 };

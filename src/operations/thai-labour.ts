@@ -1,8 +1,11 @@
 import { daysInGregorianMonth } from "../core/gregorian-math.js";
+import { localDate } from "../core/local-date.js";
 import { ChroneraError } from "../errors/errors.js";
 import { addDays, diffInDays } from "./convenience.js";
+import { isBankBusinessDay, isBusinessDay } from "./business-days.js";
 import { resolveThaiLocalDate, type ThaiDateInput } from "./thai-fiscal.js";
 
+import type { HolidayTarget } from "../holidays/types.js";
 import type { LocalDate } from "../public-types.js";
 
 // ---------------------------------------------------------------------------
@@ -398,5 +401,177 @@ export function calculateThaiSeverancePay(
     severanceAmount,
     taxExemptAmount,
     taxableAmount,
+  };
+}
+
+export type ThaiProrateMethod =
+  "calendar-30" | "actual-calendar-days" | "business-days";
+
+export interface ThaiProratedSalaryOptions {
+  /** Monthly base salary in THB. */
+  readonly monthlySalary: number;
+  /** Billing year (CE or BE >= 2400). Inferred from `startDate` or `endDate` if omitted. */
+  readonly year?: number;
+  /** Billing month (1-12). Inferred from `startDate` or `endDate` if omitted. */
+  readonly month?: number;
+  /** Inclusive employment/active start date within or before the billing month (defaults to 1st of month). */
+  readonly startDate?: ThaiDateInput;
+  /** Inclusive employment/active end date within or after the billing month (defaults to last day of month). */
+  readonly endDate?: ThaiDateInput;
+  /**
+   * Proration denominator basis:
+   * - `"calendar-30"` (default): Thai Labour Protection Act Section 68 fixed 30-day divisor (`monthlySalary / 30`); pays full `monthlySalary` when worked for the entire month.
+   * - `"actual-calendar-days"`: Divides by actual calendar days in that month (28/29/30/31).
+   * - `"business-days"`: Divides by working business days in that month (excluding weekends & `holidays`).
+   */
+  readonly method?: ThaiProrateMethod;
+  /** Holiday calendar target used when `method` is `"business-days"`. Defaults to `"TH"`. */
+  readonly holidays?: HolidayTarget;
+}
+
+export interface ThaiProratedSalaryResult {
+  readonly yearCE: number;
+  readonly yearBE: number;
+  readonly month: number;
+  readonly method: ThaiProrateMethod;
+  readonly monthlySalary: number;
+  readonly monthDays: number;
+  readonly periodStart: LocalDate;
+  readonly periodEnd: LocalDate;
+  readonly totalBasisDays: number;
+  readonly workedDays: number;
+  readonly dailyRate: number;
+  readonly prorateRatio: number;
+  readonly proratedAmount: number;
+  readonly isFullMonth: boolean;
+}
+
+/**
+ * Calculates prorated monthly salary in THB for mid-month hires, resignations, or partial periods
+ * under Thai Labour Protection Act 30-day convention, actual calendar days, or working business days.
+ */
+export function calculateThaiProratedSalary(
+  options: ThaiProratedSalaryOptions,
+): ThaiProratedSalaryResult {
+  const { monthlySalary, method = "calendar-30", holidays = "TH" } = options;
+
+  if (!Number.isFinite(monthlySalary) || monthlySalary < 0) {
+    throw new ChroneraError(
+      "CHRONERA_OUT_OF_RANGE",
+      `Monthly salary must be a non-negative number; received ${monthlySalary}.`,
+    );
+  }
+
+  const startIn =
+    options.startDate !== undefined
+      ? resolveThaiLocalDate(options.startDate)
+      : undefined;
+  const endIn =
+    options.endDate !== undefined
+      ? resolveThaiLocalDate(options.endDate)
+      : undefined;
+
+  const ref = startIn ?? endIn;
+  const rawYear = options.year ?? ref?.year;
+  const month = options.month ?? ref?.month;
+
+  if (rawYear === undefined || month === undefined || month < 1 || month > 12) {
+    throw new ChroneraError(
+      "CHRONERA_INVALID_DATE",
+      "A valid billing year/month or startDate/endDate is required for prorated salary calculation.",
+    );
+  }
+
+  const yearCE = rawYear > 2400 ? rawYear - 543 : rawYear;
+  const yearBE = yearCE + 543;
+  const monthDays = daysInGregorianMonth(yearCE, month);
+  const monthStart = localDate(yearCE, month, 1);
+  const monthEnd = localDate(yearCE, month, monthDays);
+
+  const rawStart = startIn ?? monthStart;
+  const rawEnd = endIn ?? monthEnd;
+
+  const periodStart =
+    diffInDays(rawStart, monthStart) > 0 ? rawStart : monthStart;
+  const periodEnd = diffInDays(monthEnd, rawEnd) > 0 ? rawEnd : monthEnd;
+
+  const isWorking = (d: LocalDate): boolean => {
+    const upper = typeof holidays === "string" ? holidays.toUpperCase() : "";
+    if (upper === "TH-BOT" || upper === "TH-BANK") {
+      return isBankBusinessDay(d, "TH-BOT");
+    }
+    return isBusinessDay(d, { holidays });
+  };
+
+  let totalBasisDays: number;
+  let workedDays: number;
+
+  if (diffInDays(periodEnd, periodStart) < 0) {
+    totalBasisDays =
+      method === "calendar-30"
+        ? 30
+        : method === "actual-calendar-days"
+          ? monthDays
+          : Array.from({ length: monthDays }, (_, i) =>
+              localDate(yearCE, month, i + 1),
+            ).filter(isWorking).length;
+    workedDays = 0;
+  } else if (method === "business-days") {
+    let totalBiz = 0;
+    let workedBiz = 0;
+    for (let day = 1; day <= monthDays; day++) {
+      const cur = localDate(yearCE, month, day);
+      if (isWorking(cur)) {
+        totalBiz++;
+        if (day >= periodStart.day && day <= periodEnd.day) {
+          workedBiz++;
+        }
+      }
+    }
+    totalBasisDays = totalBiz;
+    workedDays = workedBiz;
+  } else {
+    totalBasisDays = method === "calendar-30" ? 30 : monthDays;
+    workedDays = periodEnd.day - periodStart.day + 1;
+  }
+
+  const isFullMonth =
+    diffInDays(periodStart, monthStart) === 0 &&
+    diffInDays(periodEnd, monthEnd) === 0;
+
+  const dailyRate =
+    totalBasisDays > 0 ? roundCurrency(monthlySalary / totalBasisDays) : 0;
+
+  let prorateRatio: number;
+  let proratedAmount: number;
+
+  if (isFullMonth || (totalBasisDays > 0 && workedDays >= totalBasisDays)) {
+    prorateRatio = 1;
+    proratedAmount = roundCurrency(monthlySalary);
+  } else if (totalBasisDays === 0 || workedDays <= 0) {
+    prorateRatio = 0;
+    proratedAmount = 0;
+  } else {
+    prorateRatio = Number((workedDays / totalBasisDays).toFixed(6));
+    proratedAmount = roundCurrency(
+      (monthlySalary * workedDays) / totalBasisDays,
+    );
+  }
+
+  return {
+    yearCE,
+    yearBE,
+    month,
+    method,
+    monthlySalary: roundCurrency(monthlySalary),
+    monthDays,
+    periodStart,
+    periodEnd,
+    totalBasisDays,
+    workedDays,
+    dailyRate,
+    prorateRatio,
+    proratedAmount,
+    isFullMonth,
   };
 }

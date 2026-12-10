@@ -3,10 +3,19 @@ import {
   addBankBusinessDays as _addBankBusinessDays,
   diffInBankBusinessDays as _diffInBankBusinessDays,
 } from "../operations/business-days.js";
+import { getAbsoluteDay } from "../operations/convenience.js";
+import { calendarDate } from "../core/calendar-date.js";
+import { formatGregorianMonthCode } from "../core/gregorian-math.js";
 import {
   isBankHoliday as _isBankHoliday,
   getBankHolidays as _getBankHolidays,
 } from "../operations/holidays.js";
+import {
+  clearCustomHolidays,
+  excludeHolidays,
+  registerCustomHolidays,
+  type CustomHolidayInput,
+} from "../holidays/registry.js";
 import {
   resolveThaiLocalDate,
   getThaiFiscalYear,
@@ -79,6 +88,7 @@ import {
   calculateProbationEndDate,
   calculateServiceTenure,
   calculateThaiSeverancePay,
+  calculateThaiProratedSalary,
   type ProbationOptions,
   type ProbationScheduleResult,
   type ServiceTenureOptions,
@@ -86,16 +96,34 @@ import {
   type ThaiSeveranceTierCode,
   type ThaiSeverancePayOptions,
   type ThaiSeverancePayResult,
+  type ThaiProrateMethod,
+  type ThaiProratedSalaryOptions,
+  type ThaiProratedSalaryResult,
 } from "../operations/thai-labour.js";
-import { thailandHolidays, thailandBankHolidays } from "../holidays/index.js";
+import { thailandHolidays } from "../holidays/countries/th.js";
+import { thailandBankHolidays } from "../holidays/countries/th-bank.js";
 import {
-  formatDate,
   formatThaiOfficialPreset,
   formatThaiShortDatePreset,
   formatThaiSlashDatePreset,
-} from "../format/index.js";
+} from "../format/presets/thai-official.js";
 import type { PublicHoliday } from "../holidays/types.js";
 import type { LocalDate } from "../public-types.js";
+
+function toBuddhistPresetInputs(input: ThaiDateInput) {
+  const ld = resolveThaiLocalDate(input);
+  const absDay = getAbsoluteDay(ld);
+  const calDate = calendarDate({
+    calendar: "buddhist",
+    era: "be",
+    eraYear: ld.year + 543,
+    year: ld.year + 543,
+    monthCode: formatGregorianMonthCode(ld.month),
+    month: ld.month,
+    day: ld.day,
+  });
+  return { calDate, absDay };
+}
 
 export {
   getThaiFiscalYear,
@@ -125,6 +153,10 @@ export {
   calculateProbationEndDate,
   calculateServiceTenure,
   calculateThaiSeverancePay,
+  calculateThaiProratedSalary,
+  registerCustomHolidays,
+  excludeHolidays,
+  clearCustomHolidays,
   thailandHolidays,
   thailandBankHolidays,
   formatThaiOfficialPreset,
@@ -173,11 +205,16 @@ export type {
   ThaiSeveranceTierCode,
   ThaiSeverancePayOptions,
   ThaiSeverancePayResult,
+  ThaiProrateMethod,
+  ThaiProratedSalaryOptions,
+  ThaiProratedSalaryResult,
+  CustomHolidayInput,
 };
 
 /**
  * Unified Thai Enterprise Suite namespace for Fiscal Year, Revenue Department Tax Deadlines,
- * Labour Law Overtime (OT) & Shift SLA, Buddhist Lunar Phase (Wan Phra), and Bank of Thailand (BOT) settlement.
+ * Labour Law Overtime (OT), Severance, Prorated Salary, Probation, Social Security (SSO),
+ * Suriyayatra Buddhist Lunar Phase (Wan Phra), and Bank of Thailand (BOT) settlement.
  */
 export const thai = {
   /** Calculates Thai Government Fiscal Year (1 Oct – 30 Sep) and Buddhist Era details. */
@@ -186,7 +223,7 @@ export const thai = {
   fiscalQuarter: getThaiFiscalQuarter,
   /** Returns the start and end dates for a given Thai Government Fiscal Year (CE or BE). */
   fiscalYearRange: getThaiFiscalYearRange,
-  /** Computes official Revenue Department tax filing deadline (PND1, PND3, PND53, PP30, PND50, PND51). */
+  /** Computes official Revenue Department tax filing deadline (PND1, PND3, PND53, PP30, PND50, PND51, PND90, PND91). */
   taxDeadline: getTaxFilingDeadline,
   /** Computes all monthly withholding & VAT filing deadlines for a given year and month. */
   allMonthlyTaxDeadlines: getAllMonthlyTaxDeadlines,
@@ -206,7 +243,7 @@ export const thai = {
   isWanPhra,
   /** Returns all Wan Phra dates in a given Gregorian year and month. */
   wanPhraInMonth: getWanPhraInMonth,
-  /** Formats a Thai lunar date or input date into traditional Thai phrase (e.g. "ขึ้น ๑๕ ค่ำ เดือน ๑๑"). */
+  /** Formats a Thai lunar date or input date into traditional Thai phrase (e.g. "ขึ้น ๑๕ ค่ำ เดือน ๘"). */
   formatLunar: formatThaiLunarDate,
   /** Checks if a date is an official Bank of Thailand (ธปท.) financial holiday. */
   isBankHoliday: (date: ThaiDateInput): boolean =>
@@ -230,41 +267,53 @@ export const thai = {
       resolveThaiLocalDate(endDate),
       "TH-BOT",
     ),
+  /** Registers extra Cabinet (มติ ครม.), BOT, or company holidays (defaults to `"TH"` or `"TH-BOT"`). */
+  registerHolidays: (
+    holidays: readonly CustomHolidayInput[],
+    country: "TH" | "TH-BOT" | string = "TH",
+  ): void => registerCustomHolidays(country, holidays),
+  /** Excludes specific dates from a Thai holiday calendar (defaults to `"TH"`). */
+  excludeHolidays: (
+    dates: readonly (LocalDate | string)[],
+    country: "TH" | "TH-BOT" | string = "TH",
+  ): void => excludeHolidays(country, dates),
+  /** Clears custom holiday overrides and resets the holiday cache. */
+  clearHolidays: clearCustomHolidays,
   /** Formats date using official Thai government preset (e.g. "วันที่ 18 ตุลาคม พ.ศ. 2569"). */
   formatOfficial: (
     date: ThaiDateInput,
     options?: { thaiDigits?: boolean; withWeekday?: boolean },
-  ): string =>
-    formatDate(resolveThaiLocalDate(date), {
-      locale: "th-TH",
-      calendar: "buddhist",
-      preset: options?.withWeekday
+  ): string => {
+    const { calDate, absDay } = toBuddhistPresetInputs(date);
+    return formatThaiOfficialPreset(
+      calDate,
+      options?.withWeekday
         ? "thai-official-date-with-weekday"
         : "thai-official-date",
-      numberingSystem: options?.thaiDigits ? "thai" : "latn",
-    }),
+      absDay,
+      options?.thaiDigits ? "thai" : "latn",
+    );
+  },
   /** Formats date using short Thai preset (e.g. "18 ต.ค. 2569"). */
   formatShortDate: (
     date: ThaiDateInput,
     options?: { thaiDigits?: boolean },
-  ): string =>
-    formatDate(resolveThaiLocalDate(date), {
-      locale: "th-TH",
-      calendar: "buddhist",
-      preset: "thai-short-date",
+  ): string => {
+    const { calDate, absDay } = toBuddhistPresetInputs(date);
+    return formatThaiShortDatePreset(calDate, absDay, {
       numberingSystem: options?.thaiDigits ? "thai" : "latn",
-    }),
+    });
+  },
   /** Formats date using Thai slash preset (e.g. "18/10/2569"). */
   formatSlashDate: (
     date: ThaiDateInput,
     options?: { thaiDigits?: boolean },
-  ): string =>
-    formatDate(resolveThaiLocalDate(date), {
-      locale: "th-TH",
-      calendar: "buddhist",
-      preset: "thai-slash-date",
+  ): string => {
+    const { calDate, absDay } = toBuddhistPresetInputs(date);
+    return formatThaiSlashDatePreset(calDate, absDay, {
       numberingSystem: options?.thaiDigits ? "thai" : "latn",
-    }),
+    });
+  },
   /** Adjusts date using financial Business Day Conventions ("following", "modified-following", "preceding", "unadjusted"). */
   adjustBusinessDate,
   /** Calculates financial day-count fraction ("ACT/365", "ACT/360", "ACT/ACT", "30/360"). */
@@ -285,6 +334,8 @@ export const thai = {
   serviceTenure: calculateServiceTenure,
   /** Computes statutory severance pay across all 6 tiers of Section 118 (30 to 400 days) + 600,000 THB tax exemption. */
   severancePay: calculateThaiSeverancePay,
+  /** Computes prorated monthly salary in THB for mid-month hires/resignations (`calendar-30`, `actual-calendar-days`, `business-days`). */
+  proratedSalary: calculateThaiProratedSalary,
   /** Computes corporate payroll disbursement date rolling across weekends and BOT holidays (`preceding` by default). */
   payday: getThaiPayday,
 } as const;

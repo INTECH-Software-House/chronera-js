@@ -1,4 +1,11 @@
-import { chronera, Chronera } from "../chronera.js";
+import { chronera, type Chronera } from "../chronera.js";
+import {
+  formatPrimitiveIsoDate,
+  formatPrimitiveIsoTimestamp,
+  primitiveToInstant,
+  primitiveToLocalDate,
+  resolvePrimitiveInput,
+} from "../operations/resolve-primitive.js";
 
 import type {
   DateOrCalendarDate,
@@ -17,7 +24,9 @@ export function toSqlDate(
     if (match && match[1]) {
       return match[1];
     }
-    return chronera(input).format("yyyy-MM-dd");
+    return formatPrimitiveIsoDate(
+      primitiveToLocalDate(resolvePrimitiveInput(input)),
+    );
   }
   if (input instanceof Date) {
     const y = input.getFullYear().toString().padStart(4, "0");
@@ -25,17 +34,16 @@ export function toSqlDate(
     const d = input.getDate().toString().padStart(2, "0");
     return `${y}-${m}-${d}`;
   }
-  if (input instanceof Chronera) {
-    return input.format("yyyy-MM-dd");
+  if (
+    !("toLocalDate" in input) &&
+    "kind" in input &&
+    input.kind === "local-date"
+  ) {
+    return formatPrimitiveIsoDate(input as LocalDate);
   }
-  if ("kind" in input && input.kind === "local-date") {
-    const ld = input as LocalDate;
-    const y = ld.year.toString().padStart(4, "0");
-    const m = ld.month.toString().padStart(2, "0");
-    const d = ld.day.toString().padStart(2, "0");
-    return `${y}-${m}-${d}`;
-  }
-  return chronera(input as DateOrCalendarDate).format("yyyy-MM-dd");
+  return formatPrimitiveIsoDate(
+    primitiveToLocalDate(resolvePrimitiveInput(input)),
+  );
 }
 
 /**
@@ -51,19 +59,15 @@ export function fromSqlDate(sqlDate: string): Chronera {
 export function toSqlTimestamp(
   input: Chronera | Instant | Date | string | number,
 ): string {
-  if (typeof input === "string") {
-    return chronera(input).toISOString();
-  }
   if (typeof input === "number") {
     return new Date(input).toISOString();
   }
   if (input instanceof Date) {
     return input.toISOString();
   }
-  if (input instanceof Chronera) {
-    return input.toISOString();
-  }
-  return new Date(input.epochMilliseconds).toISOString();
+  return formatPrimitiveIsoTimestamp(
+    primitiveToInstant(resolvePrimitiveInput(input)),
+  );
 }
 
 /**
@@ -114,23 +118,12 @@ export const chroneraInstantConfig = {
     return toSqlTimestamp(value);
   },
   fromDriver(value: string): Instant {
-    return chronera(value).toInstant();
+    return primitiveToInstant(resolvePrimitiveInput(value));
   },
 };
 
 /**
  * Factory that creates a custom Chronera Date column for ANY Drizzle dialect (Postgres, SQLite, MySQL).
- *
- * @example
- * ```ts
- * import { customType } from "drizzle-orm/pg-core";
- * import { createChroneraDateColumn } from "@intech-software/chronera/drizzle";
- *
- * export const chroneraDate = createChroneraDateColumn(customType);
- * export const users = pgTable("users", {
- *   birthDate: chroneraDate("birth_date"),
- * });
- * ```
  */
 export function createChroneraDateColumn<
   TFn extends (...args: never[]) => unknown,

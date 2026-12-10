@@ -219,6 +219,10 @@ export type {
 
 export {
   registerHolidayCalendar,
+  registerCustomHolidays,
+  excludeHolidays,
+  clearCustomHolidays,
+  clearHolidayCache,
   getHolidayCalendar,
   resolveAnnualHolidays,
   calculateEasterSunday,
@@ -254,7 +258,8 @@ export type {
   ObservedRollRule,
   HolidayTarget,
   CorporateCalendarConfig,
-} from "./holidays/types.js";
+  CustomHolidayInput,
+} from "./holidays/index.js";
 
 export type { BusinessDaysOptions } from "./operations/business-days.js";
 export type {
@@ -545,6 +550,7 @@ export {
   calculateProbationEndDate,
   calculateServiceTenure,
   calculateThaiSeverancePay,
+  calculateThaiProratedSalary,
 } from "./thai/index.js";
 
 export type {
@@ -588,6 +594,9 @@ export type {
   ThaiSeveranceTierCode,
   ThaiSeverancePayOptions,
   ThaiSeverancePayResult,
+  ThaiProrateMethod,
+  ThaiProratedSalaryOptions,
+  ThaiProratedSalaryResult,
 } from "./thai/index.js";
 
 export {

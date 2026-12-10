@@ -15,6 +15,10 @@ import {
   isWanPhra,
   getWanPhraInMonth,
   formatThaiLunarDate,
+  calculateThaiProratedSalary,
+  registerCustomHolidays,
+  excludeHolidays,
+  clearCustomHolidays,
   thailandHolidays,
   thailandBankHolidays,
   formatThaiOfficialPreset,
@@ -85,5 +89,21 @@ describe("@intech-software/chronera/thai subpath", () => {
     expect(thai.ssoDeadline(2026, 10).effectiveDeadline).toEqual(
       localDate(2026, 11, 16),
     );
+    expect(
+      thai.proratedSalary({
+        monthlySalary: 30_000,
+        startDate: "2026-04-16",
+      }).proratedAmount,
+    ).toBe(15_000);
+    expect(
+      thai.taxDeadline("PND91", 2025, 1, { eFiling: true }).adjustedDeadline,
+    ).toEqual(localDate(2026, 4, 8));
+    expect(typeof thai.registerHolidays).toBe("function");
+    expect(typeof thai.excludeHolidays).toBe("function");
+    expect(typeof thai.clearHolidays).toBe("function");
+    expect(typeof calculateThaiProratedSalary).toBe("function");
+    expect(typeof registerCustomHolidays).toBe("function");
+    expect(typeof excludeHolidays).toBe("function");
+    expect(typeof clearCustomHolidays).toBe("function");
   });
 });

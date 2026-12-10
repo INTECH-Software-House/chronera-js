@@ -274,25 +274,25 @@ console.log(deadline.format({ locale: "th-TH", style: "long" }));
 
 Chronera provides 17 dedicated subpath entrypoints to keep bundle footprints minimal while preserving a strict **zero-dependency core** (`"dependencies": {}`):
 
-| Subpath Import                         | Bundle Size (Brotli) | Contents                                                                        |
-| -------------------------------------- | -------------------- | ------------------------------------------------------------------------------- |
-| `@intech-software/chronera`            | ~52.2 kB             | Core dates, calendars, operations, `thai.*`, `temporal.*`, and full API         |
-| `@intech-software/chronera/thai`       | ~25.2 kB             | Dedicated Thai Enterprise Suite (Fiscal, Tax, OT, Payday, Lunar/Wan Phra, BOT)  |
-| `@intech-software/chronera/temporal`   | ~29.6 kB             | Zero-dependency TC39 `Temporal` bidirectional interop bridge                    |
-| `@intech-software/chronera/calendar`   | ~5.0 kB              | Multi-calendar conversion (Buddhist, Hijri, Japanese, ROC, Indian, Persian)     |
-| `@intech-software/chronera/holidays`   | ~10.7 kB             | 15-country statutory & Bank of Thailand (`TH-BOT`) financial holidays engine    |
-| `@intech-software/chronera/format`     | ~11.6 kB             | Internationalized formatting, presets, LDML pattern formatter                   |
-| `@intech-software/chronera/parse`      | ~3.5 kB              | Zero-allocation ISO 8601 parser & pattern parser                                |
-| `@intech-software/chronera/scheduling` | ~14.7 kB             | Cron parser & matcher, RRULE (RFC 5545), iCalendar generator, financial periods |
-| `@intech-software/chronera/drizzle`    | ~29.0 kB             | Drizzle ORM custom column types & universal SQL serializers                     |
-| `@intech-software/chronera/react`      | ~30.7 kB             | React 18/19 reactive hooks (`useNow`, `useTimeAgo`, `useCalendarGrid`, etc.)    |
-| `@intech-software/chronera/zod`        | ~29.3 kB             | Zod v3/v4 schema validators and transformers                                    |
-| `@intech-software/chronera/valibot`    | ~29.5 kB             | Valibot v1 modular pipeline validators and actions                              |
-| `@intech-software/chronera/arktype`    | ~29.2 kB             | ArkType v2 schema validators and pipe helpers                                   |
-| `@intech-software/chronera/standard`   | ~29.1 kB             | Zero-dependency Standard Schema v1 (`~standard`) compliance                     |
-| `@intech-software/chronera/superjson`  | ~29.3 kB             | Zero-loss SuperJSON transformers for Next.js Server Actions & tRPC              |
-| `@intech-software/chronera/compat`     | ~29.6 kB             | Day.js / Moment drop-in migration wrapper & pattern converter                   |
-| `@intech-software/chronera/testing`    | ~29.0 kB             | Deterministic clock mocking (`setSystemTime`) & test seed generators            |
+| Subpath Import                         | Bundle Size (Brotli) | Contents                                                                               |
+| -------------------------------------- | -------------------- | -------------------------------------------------------------------------------------- |
+| `@intech-software/chronera`            | ~53.6 kB             | Core dates, calendars, operations, `thai.*`, `temporal.*`, and full API                |
+| `@intech-software/chronera/thai`       | ~24.3 kB             | Dedicated Thai Enterprise Suite (Fiscal, Tax, OT, Payday, Prorate, Lunar, BOT)         |
+| `@intech-software/chronera/temporal`   | ~29.9 kB             | Zero-dependency TC39 `Temporal` interop (~10.3 kB tree-shaken for `to*/fromTemporal*`) |
+| `@intech-software/chronera/calendar`   | ~5.0 kB              | Multi-calendar conversion (Buddhist, Hijri, Japanese, ROC, Indian, Persian)            |
+| `@intech-software/chronera/holidays`   | ~11.3 kB             | 15-country statutory, unlimited Thai Suriyayatra & custom override registry            |
+| `@intech-software/chronera/format`     | ~11.7 kB             | Internationalized formatting, presets, LDML pattern formatter                          |
+| `@intech-software/chronera/parse`      | ~3.5 kB              | Zero-allocation ISO 8601 parser & pattern parser                                       |
+| `@intech-software/chronera/scheduling` | ~14.7 kB             | Cron parser & matcher, RRULE (RFC 5545), iCalendar generator, financial periods        |
+| `@intech-software/chronera/drizzle`    | ~29.0 kB             | Drizzle ORM column types & SQL serializers (~10.6 kB tree-shaken for SQL helpers)      |
+| `@intech-software/chronera/react`      | ~30.8 kB             | React 18/19 reactive hooks (`useNow`, `useTimeAgo`, `useCalendarGrid`, etc.)           |
+| `@intech-software/chronera/zod`        | ~29.4 kB             | Zod v3/v4 validators (`zChronera`, ~17.2 kB tree-shaken for `zLocalDate`/`zInstant`)   |
+| `@intech-software/chronera/valibot`    | ~29.9 kB             | Valibot v1 modular pipeline validators & tree-shakeable primitive schemas              |
+| `@intech-software/chronera/arktype`    | ~29.5 kB             | ArkType v2 schema validators & tree-shakeable primitive schemas                        |
+| `@intech-software/chronera/standard`   | ~29.3 kB             | Zero-dependency Standard Schema v1 (`~standard`) compliance                            |
+| `@intech-software/chronera/superjson`  | ~29.2 kB             | Zero-loss SuperJSON transformers (~0.5 kB tree-shaken for primitive transformers)      |
+| `@intech-software/chronera/compat`     | ~29.6 kB             | Day.js / Moment drop-in migration wrapper & pattern converter                          |
+| `@intech-software/chronera/testing`    | ~29.2 kB             | Deterministic clock mocking (`setSystemTime`, ~10.4 kB tree-shaken) & seed helpers     |
 
 Example backend scheduling import:
 
@@ -348,9 +348,10 @@ import {
 const fy = thai.fiscalYear(new Date("2026-10-15"));
 // -> { fiscalYearBE: 2570, fiscalYearCE: 2027, quarter: 1, quarterBE: "ไตรมาส 1", ... }
 
-// 2. Revenue Department Tax Deadlines (ภ.ง.ด. 1, 3, 53, 50, 51, ภ.พ. 30 + e-Filing +8 days)
+// 2. Revenue Department Tax Deadlines (ภ.ง.ด. 1, 3, 53, 50, 51, 90, 91, ภ.พ. 30 + e-Filing +8 days)
 // Automatically rolls forward if falling on a weekend or Thai public/bank holiday!
 const pnd53 = thai.taxDeadline("PND53", 2026, 9, { eFiling: true });
+const pnd91 = thai.taxDeadline("PND91", 2568, 1, { eFiling: true }); // BE year -> Apr 8, 2026
 // -> { standardDeadline: 2026-10-15, adjustedDeadline: 2026-10-15, isEFiling: true, ... }
 
 // 3. Thai Labour Law Overtime (OT 1.5x, Holiday 1.0x/2.0x, Holiday OT 3.0x) & Net Shift SLA
@@ -367,9 +368,12 @@ const lunar = thai.lunar("2026-07-29");
 console.log(thai.formatLunar(lunar)); // "ขึ้น ๑๕ ค่ำ เดือน ๘ หลัง"
 console.log(thai.isWanPhra("2026-07-29")); // true
 
-// 5. Bank of Thailand (BOT / ธปท.) Financial Settlement Calendar (with automatic holiday collision resolution)
+// 5. Unlimited-Year Bank of Thailand (BOT / ธปท.) Settlement & Custom Cabinet Holiday Overrides
 console.log(thai.isBankHoliday("2026-05-01")); // true (National Labour Day)
 const settlementDate = thai.addBankBusinessDays("2026-04-30", 2); // Skips May 1 & weekend
+thai.registerHolidays([
+  { date: "2026-08-13", name: "วันหยุดราชการเพิ่มเป็นกรณีพิเศษ" },
+]); // Instantly invalidates cache
 
 // 6. Thai Banking Day-Count (ACT/365, ACT/ACT, 30/360), Interest Accrual, Credit Terms & Corporate Payday
 const interest = thai.accruedInterest({
@@ -396,9 +400,14 @@ const sso = thai.ssoContribution({ salary: 35000, yearOrDate: "2026-10-29" });
 // -> { maxWageCeiling: 17500, employeeContribution: 875, employerContribution: 875, ... }
 const ssoDue = thai.ssoDeadline(2026, 10, { ePayment: true }); // +7 business days after 15th
 
-// 8. Thai Labour Law Section 118 Severance Pay (6 ขั้น สูงสุด 400 วัน) & 119-Day Probation (Standalone or Fluent)
+// 8. Thai Labour Law Section 118 Severance Pay, Prorated Salary & 119-Day Probation (Standalone or Fluent)
 const probation = chronera("2026-01-01").getProbationEndDate();
 // -> { day119Date: 2026-04-29, day120SeveranceEligibleDate: 2026-04-30, ... }
+
+const prorated = thai.proratedSalary({
+  monthlySalary: 30_000,
+  startDate: "2026-04-16",
+}); // -> 15000 THB (15 / 30 days)
 
 const severance = thai.severancePay({
   hireDate: "2006-01-01",

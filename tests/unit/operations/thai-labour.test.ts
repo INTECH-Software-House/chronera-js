@@ -3,6 +3,7 @@ import {
   calculateProbationEndDate,
   calculateServiceTenure,
   calculateThaiSeverancePay,
+  calculateThaiProratedSalary,
   thai,
 } from "../../../src/thai/index.js";
 
@@ -177,6 +178,56 @@ describe("Thai Labour Law (Section 118 Severance, Service Tenure & 119-Day Proba
       expect(res.severanceAmount).toBe(600_000);
       expect(res.taxExemptAmount).toBe(0);
       expect(res.taxableAmount).toBe(600_000);
+    });
+  });
+
+  describe("calculateThaiProratedSalary / thai.proratedSalary", () => {
+    it("pays exact full salary when period covers full calendar month", () => {
+      const fullFeb = calculateThaiProratedSalary({
+        monthlySalary: 45_000,
+        year: 2026,
+        month: 2,
+      });
+      expect(fullFeb.isFullMonth).toBe(true);
+      expect(fullFeb.prorateRatio).toBe(1);
+      expect(fullFeb.proratedAmount).toBe(45_000);
+    });
+
+    it("prorates mid-month joiners and resignations under calendar-30, actual-calendar-days, and business-days", () => {
+      // Mid-month joiner starting 2026-04-16 -> 15 calendar days worked in April
+      const cal30 = thai.proratedSalary({
+        monthlySalary: 30_000,
+        startDate: "2026-04-16",
+      });
+      expect(cal30.yearBE).toBe(2569);
+      expect(cal30.workedDays).toBe(15);
+      expect(cal30.totalBasisDays).toBe(30);
+      expect(cal30.prorateRatio).toBe(0.5);
+      expect(cal30.proratedAmount).toBe(15_000);
+
+      // Resignation in Feb 2026 ending 2026-02-14 -> 14 / 28 days under actual-calendar-days
+      const febActual = calculateThaiProratedSalary({
+        monthlySalary: 40_000,
+        endDate: "2026-02-14",
+        method: "actual-calendar-days",
+      });
+      expect(febActual.totalBasisDays).toBe(28);
+      expect(febActual.workedDays).toBe(14);
+      expect(febActual.proratedAmount).toBe(20_000);
+
+      // Business-days method respects TH holidays (April 2026 has Chakri 6, Songkran 13-15 -> fewer working days)
+      const aprBiz = calculateThaiProratedSalary({
+        monthlySalary: 36_000,
+        year: 2569,
+        month: 4,
+        startDate: "2026-04-01",
+        endDate: "2026-04-15",
+        method: "business-days",
+      });
+      expect(aprBiz.yearCE).toBe(2026);
+      expect(aprBiz.totalBasisDays).toBeGreaterThan(0);
+      expect(aprBiz.workedDays).toBeLessThan(aprBiz.totalBasisDays);
+      expect(aprBiz.proratedAmount).toBeLessThan(36_000);
     });
   });
 });

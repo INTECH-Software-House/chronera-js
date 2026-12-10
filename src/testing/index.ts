@@ -1,9 +1,13 @@
-import { chronera, Chronera, type ChroneraInput } from "../chronera.js";
+import { chronera, type Chronera } from "../chronera.js";
 import {
   setSystemTimeEpoch,
   advanceSystemTimeEpoch,
   isSystemTimeMocked as checkMocked,
 } from "../runtime/clock.js";
+import {
+  primitiveToInstant,
+  resolvePrimitiveInput,
+} from "../operations/resolve-primitive.js";
 import { getPublicHolidays } from "../operations/holidays.js";
 import { isBusinessDay } from "../operations/business-days.js";
 import { addDays } from "../operations/convenience.js";
@@ -13,18 +17,12 @@ import type { DateOrCalendarDate } from "../public-types.js";
 
 /**
  * Freezes Chronera's internal clock at the specified timestamp or date.
- *
- * @example
- * ```ts
- * import { setSystemTime } from "@intech-software/chronera/testing";
- *
- * setSystemTime("2026-10-13T12:00:00Z");
- * expect(chronera().toISOString()).toBe("2026-10-13T12:00:00.000Z");
- * ```
  */
 export function setSystemTime(date: Date | string | number | Chronera): void {
-  const c = date instanceof Chronera ? date : chronera(date as ChroneraInput);
-  setSystemTimeEpoch(c.toInstant().epochMilliseconds);
+  const epochMs = primitiveToInstant(
+    resolvePrimitiveInput(date),
+  ).epochMilliseconds;
+  setSystemTimeEpoch(epochMs);
 }
 
 /**

@@ -5,6 +5,7 @@ import {
   thai,
   type AccruedInterestResult,
   type ThaiPaydayResult,
+  type ThaiProratedSalaryResult,
   type ThaiSsoContributionResult,
   type ThaiSeverancePayResult,
 } from "../../dist/thai/index.js";
@@ -37,5 +38,8 @@ test("public API return types", () => {
     }),
   ).type.toBe<ThaiSeverancePayResult>();
   expect(thai.payday(2026, 5)).type.toBe<ThaiPaydayResult>();
+  expect(
+    thai.proratedSalary({ monthlySalary: 30_000, year: 2026, month: 4 }),
+  ).type.toBe<ThaiProratedSalaryResult>();
   expect(temporal.toPlainDate("2026-10-18")).type.toBe<TemporalPlainDateLike>();
 });

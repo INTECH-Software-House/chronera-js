@@ -1,13 +1,23 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
 import {
   registerHolidayCalendar,
+  registerCustomHolidays,
+  excludeHolidays,
+  clearCustomHolidays,
   getHolidayCalendar,
   resolveAnnualHolidays,
 } from "../../../src/holidays/registry.js";
+import {
+  isBusinessDay,
+  isBankBusinessDay,
+} from "../../../src/operations/business-days.js";
 import { localDate } from "../../../src/core/local-date.js";
 import { ChroneraError } from "../../../src/errors/errors.js";
 
 describe("Holiday Registry & Resolvers", () => {
+  afterEach(() => {
+    clearCustomHolidays();
+  });
   it("resolves built-in country holidays and caches result", () => {
     const holidays1 = resolveAnnualHolidays("TH", 2026);
     const holidays2 = resolveAnnualHolidays("TH", 2026);
@@ -98,5 +108,34 @@ describe("Holiday Registry & Resolvers", () => {
       const currVal = curr.year * 10000 + curr.month * 100 + curr.day;
       expect(currVal).toBeGreaterThanOrEqual(prevVal);
     }
+  });
+
+  it("registers global Cabinet/BOT overrides and exclusions cleanly with cache invalidation", () => {
+    // 2026-08-13 (Thursday) is normally a working business day
+    expect(isBusinessDay("2026-08-13", { holidays: "TH" })).toBe(true);
+    expect(isBankBusinessDay("2026-08-13", "TH")).toBe(true);
+
+    // Register special Cabinet holiday for TH & BOT override for TH-BANK (normalizes to TH-BOT)
+    registerCustomHolidays("TH", [
+      {
+        date: "2026-08-13",
+        name: "วันหยุดราชการเพิ่มเป็นกรณีพิเศษ",
+        nameEn: "Special Cabinet Bridge Holiday",
+      },
+    ]);
+    registerCustomHolidays("TH-BANK", ["2026-08-13"]);
+
+    expect(isBusinessDay("2026-08-13", { holidays: "TH" })).toBe(false);
+    expect(isBankBusinessDay("2026-08-13", "TH")).toBe(false);
+
+    // Exclude Royal Ploughing 2026-05-11 -> becomes a civil working day
+    expect(isBusinessDay("2026-05-11", { holidays: "TH" })).toBe(false);
+    excludeHolidays("TH", ["2026-05-11"]);
+    expect(isBusinessDay("2026-05-11", { holidays: "TH" })).toBe(true);
+
+    // Cleanup restores defaults cleanly
+    clearCustomHolidays();
+    expect(isBusinessDay("2026-08-13", { holidays: "TH" })).toBe(true);
+    expect(isBusinessDay("2026-05-11", { holidays: "TH" })).toBe(false);
   });
 });

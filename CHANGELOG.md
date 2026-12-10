@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-10
+
+### Added
+
+- **Unlimited-Year Suriyayatra Buddhist Lunar Holidays (`src/core/thai-suriyayatra.ts` & `src/holidays/countries/th-lunar.ts`)**:
+  - Extended Makha Bucha, Visakha Bucha, Asarnha Bucha, and Khao Phansa resolution beyond the `2020–2035` Royal Gazette table to ANY historical or future Gregorian year (e.g. `2036–2100+`) using O(1) Suriyayatra lunisolar canon math with automatic `อธิกมาส` (Adhikamasa) & `อธิกวาร` (Adhikavara) shifts.
+- **Global Custom Holiday & Exclusion Overrides API (`src/holidays/registry.ts`, `@intech-software/chronera/holidays`, `@intech-software/chronera/thai`)**:
+  - Added `registerCustomHolidays`, `excludeHolidays`, `clearCustomHolidays`, and `clearHolidayCache` (also exposed as `thai.registerHolidays`, `thai.excludeHolidays`, `thai.clearHolidays`) to inject extra Cabinet (มติ ครม.), Bank of Thailand (`TH-BOT`), or corporate holidays with automatic LRU cache invalidation.
+- **Personal Income Tax Return Forms & Prorated Salary Engine (`src/operations/thai-fiscal.ts` & `src/operations/thai-labour.ts`)**:
+  - Added `"PND90"` and `"PND91"` (ภ.ง.ด. 90 / ภ.ง.ด. 91 — March 31 paper / April 8 e-Filing + BE year normalization & holiday rollover) to `getTaxFilingDeadline`.
+  - Added `calculateThaiProratedSalary` / `thai.proratedSalary` supporting `"calendar-30"` (Section 68 30-day divisor), `"actual-calendar-days"`, and `"business-days"` (respecting `"TH"` / `"TH-BOT"` holidays) for mid-month joiners and resignations.
+
+### Changed & Fixed
+
+- **Security & Dependabot Hygiene (`pnpm-workspace.yaml`, `package.json`, `.github/workflows/*.yml`)**:
+  - Added `pnpm` security overrides (`cross-spawn@>=7.1.1`, `minimatch@>=11.0.10`) eliminating all 4 critical/high/low advisories (`pnpm audit --audit-level=low` reports zero known vulnerabilities).
+  - Applied Dependabot updates `#40–#43`: `actions/setup-node` `v7.2.0`, `eslint` `10.15.0`, `lint-staged` `17.7.0`, and `@commitlint/config-conventional` `21.3.0`.
+- **Tree-Shaking & Modular Adapter Bundle Slimming**:
+  - Extracted shared `resolvePrimitiveInput` (`src/operations/resolve-primitive.ts`) and `collectPrimitiveConstraintIssues` (`src/operations/validate-schema-options.ts`) so primitive adapter entrypoints (`zLocalDate`, `zInstant`, `vLocalDate`, `aLocalDate`, `standardLocalDate`, Drizzle SQL serializers/instant config, `setSystemTime`, React `useCountdown`/`useBusinessHours`, and `toTemporal*`/`fromTemporal*`) tree-shake the `Chronera` facade completely (`42%–65%` smaller Brotli consumer bundles).
+  - Decoupled `@intech-software/chronera/thai` from `world-locales` presets (`dist/thai/index.js` reduced to `~24.3 kB` Brotli despite new HR/Tax/Lunar engines), deduplicated Thai fixed/lunar holiday rules between `TH` and `TH-BOT`, and consolidated `temporal.ts` / `world-locales.ts` helpers cleanly.
+
 ## [0.3.1] - 2026-11-26
 
 ### Fixed

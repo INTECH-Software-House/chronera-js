@@ -112,6 +112,29 @@ describe("Thai Fiscal Year & Tax Deadlines Engine", () => {
       expect(res.standardDeadline).toEqual(localDate(2026, 8, 31));
     });
 
+    it("should compute PND90 and PND91 (Personal Income Tax - Mar 31 / e-Filing Apr 8 + BE year support)", () => {
+      const pnd91Paper = getTaxFilingDeadline("PND91", 2568, 1, {
+        eFiling: false,
+      });
+      expect(pnd91Paper.taxYear).toBe(2025);
+      expect(pnd91Paper.standardDeadline).toEqual(localDate(2026, 3, 31));
+      expect(pnd91Paper.adjustedDeadline).toEqual(localDate(2026, 3, 31));
+
+      const pnd90Online = getTaxFilingDeadline("PND90", 2025, 1, {
+        eFiling: true,
+      });
+      expect(pnd90Online.standardDeadline).toEqual(localDate(2026, 4, 8));
+      expect(pnd90Online.adjustedDeadline).toEqual(localDate(2026, 4, 8));
+
+      // Tax year 2027 -> April 8, 2028 is Saturday -> rolls to Monday April 10, 2028
+      const pnd91Weekend = getTaxFilingDeadline("PND91", 2027, 1, {
+        eFiling: true,
+      });
+      expect(pnd91Weekend.standardDeadline).toEqual(localDate(2028, 4, 8));
+      expect(pnd91Weekend.adjustedDeadline).toEqual(localDate(2028, 4, 10));
+      expect(pnd91Weekend.isExtended).toBe(true);
+    });
+
     it("should get all monthly deadlines at once", () => {
       const all = getAllMonthlyTaxDeadlines(2026, 8, { eFiling: true });
       expect(all).toHaveLength(4);

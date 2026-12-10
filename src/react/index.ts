@@ -7,6 +7,11 @@ import {
   type MonthGridResult,
 } from "../operations/calendar-grid.js";
 import { isBusinessHour } from "../operations/business-hours.js";
+import {
+  primitiveToInstant,
+  resolvePrimitiveInput,
+} from "../operations/resolve-primitive.js";
+import { getNowDate } from "../runtime/clock.js";
 
 import type { DateOrCalendarDate, Instant } from "../public-types.js";
 
@@ -190,7 +195,7 @@ export function useCountdown(
     ) {
       return targetDate.toInstant().epochMilliseconds;
     }
-    return chronera(targetDate as DateOrCalendarDate).toInstant()
+    return primitiveToInstant(resolvePrimitiveInput(targetDate))
       .epochMilliseconds;
   }, [targetDate]);
 
@@ -256,7 +261,7 @@ export function useBusinessHours(
   const { intervalMs = 60000, schedule } = options;
   const [isOpen, setIsOpen] = useState<boolean>(() => {
     try {
-      return isBusinessHour(chronera().toDate(), schedule);
+      return isBusinessHour(getNowDate(), schedule);
     } catch {
       return false;
     }
@@ -265,7 +270,7 @@ export function useBusinessHours(
   useEffect(() => {
     const check = () => {
       try {
-        setIsOpen(isBusinessHour(chronera().toDate(), schedule));
+        setIsOpen(isBusinessHour(getNowDate(), schedule));
       } catch {
         setIsOpen(false);
       }

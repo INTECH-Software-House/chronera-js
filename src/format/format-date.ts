@@ -1,5 +1,9 @@
 import { resolveDateFormattingInput } from "./resolve-date-input.js";
-import { formatThaiOfficialPreset } from "./presets/thai-official.js";
+import {
+  formatThaiOfficialPreset,
+  formatThaiShortDatePreset,
+  formatThaiSlashDatePreset,
+} from "./presets/thai-official.js";
 import {
   formatJapaneseOfficialPreset,
   formatJapaneseOfficialWithWeekdayPreset,
@@ -22,8 +26,6 @@ import {
   formatSpanishLongPreset,
   formatSpanishStandardPreset,
   formatSpanishWithWeekdayPreset,
-  formatThaiShortDatePreset,
-  formatThaiSlashDatePreset,
   formatUkLongPreset,
   formatUkStandardPreset,
   formatUkWithWeekdayPreset,

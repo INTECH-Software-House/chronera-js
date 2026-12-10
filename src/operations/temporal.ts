@@ -132,25 +132,15 @@ export type AnyTemporalLike =
   | TemporalDurationLike;
 
 export interface TemporalNamespaceLike {
-  readonly PlainDate?: {
-    from(item: unknown): TemporalPlainDateLike;
-  };
-  readonly PlainTime?: {
-    from(item: unknown): TemporalPlainTimeLike;
-  };
-  readonly PlainDateTime?: {
-    from(item: unknown): TemporalPlainDateTimeLike;
-  };
+  readonly PlainDate?: { from(item: unknown): TemporalPlainDateLike };
+  readonly PlainTime?: { from(item: unknown): TemporalPlainTimeLike };
+  readonly PlainDateTime?: { from(item: unknown): TemporalPlainDateTimeLike };
   readonly Instant?: {
     fromEpochMilliseconds(epochMilliseconds: number): TemporalInstantLike;
     from(item: unknown): TemporalInstantLike;
   };
-  readonly ZonedDateTime?: {
-    from(item: unknown): TemporalZonedDateTimeLike;
-  };
-  readonly Duration?: {
-    from(item: unknown): TemporalDurationLike;
-  };
+  readonly ZonedDateTime?: { from(item: unknown): TemporalZonedDateTimeLike };
+  readonly Duration?: { from(item: unknown): TemporalDurationLike };
 }
 
 export interface ToTemporalOptions {
@@ -188,23 +178,97 @@ export type TemporalTimeInput =
   | number;
 
 // ---------------------------------------------------------------------------
-// Runtime Detection & Helpers
+// Internal Helpers
 // ---------------------------------------------------------------------------
 
 function getRuntimeTemporal(
   options?: ToTemporalOptions,
 ): TemporalNamespaceLike | undefined {
-  if (options?.useNative === false) {
-    return undefined;
-  }
-  if (options?.temporal) {
-    return options.temporal;
-  }
+  if (options?.useNative === false) return undefined;
+  if (options?.temporal) return options.temporal;
   const g = globalThis as { Temporal?: TemporalNamespaceLike };
   return typeof g.Temporal === "object" && g.Temporal !== null
     ? g.Temporal
     : undefined;
 }
+
+function throwTemporalValueOf(): never {
+  throw new TypeError(
+    "Cannot convert a Temporal object to a primitive value. Use toString() or explicit comparison instead.",
+  );
+}
+
+function freezeTemporal<T extends object>(
+  tag: string,
+  isoStr: string,
+  fields: T,
+): T & { toString(): string; toJSON(): string } {
+  return Object.freeze({
+    [Symbol.toStringTag]: tag,
+    ...fields,
+    toString(): string {
+      return isoStr;
+    },
+    toJSON(): string {
+      return isoStr;
+    },
+    valueOf: throwTemporalValueOf,
+  }) as unknown as T & { toString(): string; toJSON(): string };
+}
+
+const pad2 = (n: number): string => String(n).padStart(2, "0");
+const pad4 = (n: number): string => String(n).padStart(4, "0");
+
+function formatTimeIso(t: LocalTime): string {
+  const base = `${pad2(t.hour)}:${pad2(t.minute)}:${pad2(t.second)}`;
+  if (t.millisecond === 0) return base;
+  return `${base}.${String(t.millisecond).padStart(3, "0").replace(/0+$/, "")}`;
+}
+
+function utcPartsFromMs(ms: number): { date: LocalDate; time: LocalTime } {
+  const d = new Date(ms);
+  return {
+    date: localDate(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()),
+    time: localTime(
+      d.getUTCHours(),
+      d.getUTCMinutes(),
+      d.getUTCSeconds(),
+      d.getUTCMilliseconds(),
+    ),
+  };
+}
+
+type DomainPrimitive =
+  | LocalDate
+  | CalendarDate
+  | LocalDateTime
+  | LocalTime
+  | Instant
+  | ZonedDateTime;
+
+function isDomainPrimitive(val: object): val is DomainPrimitive {
+  return "kind" in val && !("toLocalDate" in val);
+}
+
+function hasOffsetOrTime(s: string): boolean {
+  return s.includes("T") || s.endsWith("Z") || /[+-]\d{2}:?\d{2}$/.test(s);
+}
+
+function extractCalendarDateAsGregorian(cd: CalendarDate): {
+  ld: LocalDate;
+  calendarId: CalendarId;
+} {
+  const greg = convertCalendarDate(cd, "gregory").value;
+  const m = greg.month ?? parseGregorianMonthCode(greg.monthCode) ?? 1;
+  return {
+    ld: localDate(greg.year, m, greg.day),
+    calendarId: cd.calendar,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Runtime Detection & Guards
+// ---------------------------------------------------------------------------
 
 /**
  * Returns `true` if a TC39 `Temporal` implementation is available on `globalThis.Temporal`
@@ -233,81 +297,22 @@ export function isTemporalObject(input: unknown): input is AnyTemporalLike {
   if (typeof tag === "string" && tag.startsWith("Temporal.")) {
     return true;
   }
-  // Structural check for ZonedDateTime, Instant, PlainDateTime, PlainDate, PlainTime, Duration
   const rec = input as Record<string, unknown>;
-  if (
-    typeof rec["epochMilliseconds"] === "number" &&
-    typeof rec["timeZoneId"] === "string"
-  ) {
-    return true;
-  }
-  if (
-    typeof rec["epochNanoseconds"] === "bigint" &&
-    typeof rec["epochMilliseconds"] === "number"
-  ) {
-    return true;
-  }
-  if (
-    typeof rec["year"] === "number" &&
-    typeof rec["month"] === "number" &&
-    typeof rec["day"] === "number" &&
-    typeof rec["calendarId"] === "string"
-  ) {
-    return true;
-  }
-  if (
-    typeof rec["hour"] === "number" &&
-    typeof rec["minute"] === "number" &&
-    typeof rec["second"] === "number" &&
-    typeof rec["microsecond"] === "number" &&
-    typeof rec["nanosecond"] === "number"
-  ) {
-    return true;
-  }
-  if (typeof rec["sign"] === "number" && typeof rec["blank"] === "boolean") {
-    return true;
-  }
-  return false;
-}
-
-function throwTemporalValueOf(): never {
-  throw new TypeError(
-    "Cannot convert a Temporal object to a primitive value. Use toString() or explicit comparison instead.",
+  return (
+    (typeof rec["epochMilliseconds"] === "number" &&
+      (typeof rec["timeZoneId"] === "string" ||
+        typeof rec["epochNanoseconds"] === "bigint")) ||
+    (typeof rec["year"] === "number" &&
+      typeof rec["month"] === "number" &&
+      typeof rec["day"] === "number" &&
+      typeof rec["calendarId"] === "string") ||
+    (typeof rec["hour"] === "number" &&
+      typeof rec["minute"] === "number" &&
+      typeof rec["second"] === "number" &&
+      typeof rec["microsecond"] === "number" &&
+      typeof rec["nanosecond"] === "number") ||
+    (typeof rec["sign"] === "number" && typeof rec["blank"] === "boolean")
   );
-}
-
-function pad2(n: number): string {
-  return String(n).padStart(2, "0");
-}
-
-function pad4(n: number): string {
-  return String(n).padStart(4, "0");
-}
-
-function formatTimeIso(
-  hour: number,
-  minute: number,
-  second: number,
-  millisecond: number,
-): string {
-  const base = `${pad2(hour)}:${pad2(minute)}:${pad2(second)}`;
-  if (millisecond === 0) {
-    return base;
-  }
-  const frac = String(millisecond).padStart(3, "0").replace(/0+$/, "");
-  return `${base}.${frac}`;
-}
-
-type DomainPrimitive =
-  | LocalDate
-  | CalendarDate
-  | LocalDateTime
-  | LocalTime
-  | Instant
-  | ZonedDateTime;
-
-function isDomainPrimitive(val: object): val is DomainPrimitive {
-  return "kind" in val && !("toLocalDate" in val);
 }
 
 // ---------------------------------------------------------------------------
@@ -330,10 +335,7 @@ export function toTemporalPlainDate(
       if (input.kind === "local-date") {
         ld = input;
       } else if (input.kind === "calendar-date") {
-        calendarId = input.calendar;
-        const greg = convertCalendarDate(input, "gregory").value;
-        const m = greg.month ?? parseGregorianMonthCode(greg.monthCode) ?? 1;
-        ld = localDate(greg.year, m, greg.day);
+        ({ ld, calendarId } = extractCalendarDateAsGregorian(input));
       } else if (input.kind === "local-date-time") {
         ld = input.date;
       } else if (input.kind === "zoned-date-time") {
@@ -341,8 +343,7 @@ export function toTemporalPlainDate(
         ld = localDate(f.year, f.month, f.day);
         calendarId = input.calendar === "gregory" ? "iso8601" : input.calendar;
       } else if (input.kind === "instant") {
-        const d = new Date(input.epochMilliseconds);
-        ld = localDate(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+        ld = utcPartsFromMs(input.epochMilliseconds).date;
       } else {
         throw new ChroneraError(
           "CHRONERA_INVALID_DATE",
@@ -355,9 +356,7 @@ export function toTemporalPlainDate(
     ) {
       ld = (input as { toLocalDate(): LocalDate }).toLocalDate();
     } else if (input instanceof Date) {
-      const inst = instantFromDate(input);
-      const d = new Date(inst.epochMilliseconds);
-      ld = localDate(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+      ld = utcPartsFromMs(instantFromDate(input).epochMilliseconds).date;
     } else {
       throw new ChroneraError(
         "CHRONERA_INVALID_DATE",
@@ -365,9 +364,9 @@ export function toTemporalPlainDate(
       );
     }
   } else if (typeof input === "number") {
-    const inst = instantFromEpochMilliseconds(input);
-    const d = new Date(inst.epochMilliseconds);
-    ld = localDate(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+    ld = utcPartsFromMs(
+      instantFromEpochMilliseconds(input).epochMilliseconds,
+    ).date;
   } else if (typeof input === "string") {
     const trimmed = input.trim();
     if (isIXDTF(trimmed)) {
@@ -375,14 +374,8 @@ export function toTemporalPlainDate(
       const f = getZonedFields(zdt);
       ld = localDate(f.year, f.month, f.day);
       calendarId = zdt.calendar === "gregory" ? "iso8601" : zdt.calendar;
-    } else if (
-      trimmed.includes("T") ||
-      trimmed.endsWith("Z") ||
-      /[+-]\d{2}:?\d{2}$/.test(trimmed)
-    ) {
-      const inst = parseInstant(trimmed);
-      const d = new Date(inst.epochMilliseconds);
-      ld = localDate(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
+    } else if (hasOffsetOrTime(trimmed)) {
+      ld = utcPartsFromMs(parseInstant(trimmed).epochMilliseconds).date;
     } else {
       ld = parseLocalDate(trimmed);
     }
@@ -393,35 +386,24 @@ export function toTemporalPlainDate(
     );
   }
 
-  const isoStr = `${pad4(ld.year)}-${pad2(ld.month)}-${pad2(ld.day)}${
+  const calSuffix =
     calendarId !== "iso8601" && calendarId !== "gregory"
       ? `[u-ca=${calendarId}]`
-      : ""
-  }`;
+      : "";
+  const isoStr = `${pad4(ld.year)}-${pad2(ld.month)}-${pad2(ld.day)}${calSuffix}`;
 
-  const runtimeTemporal = getRuntimeTemporal(options);
-  if (runtimeTemporal?.PlainDate?.from) {
-    return runtimeTemporal.PlainDate.from(isoStr);
-  }
+  const native = getRuntimeTemporal(options)?.PlainDate;
+  if (native?.from) return native.from(isoStr);
 
-  const monthCode = formatGregorianMonthCode(ld.month);
-  return Object.freeze({
-    [Symbol.toStringTag]: "Temporal.PlainDate",
+  return freezeTemporal("Temporal.PlainDate", isoStr, {
     year: ld.year,
     month: ld.month,
     day: ld.day,
-    monthCode,
+    monthCode: formatGregorianMonthCode(ld.month),
     calendarId,
     isoYear: ld.year,
     isoMonth: ld.month,
     isoDay: ld.day,
-    toString(): string {
-      return isoStr;
-    },
-    toJSON(): string {
-      return isoStr;
-    },
-    valueOf: throwTemporalValueOf,
   });
 }
 
@@ -445,13 +427,7 @@ export function toTemporalPlainTime(
         const f = getZonedFields(input);
         lt = localTime(f.hour, f.minute, f.second, f.millisecond);
       } else if (input.kind === "instant") {
-        const d = new Date(input.epochMilliseconds);
-        lt = localTime(
-          d.getUTCHours(),
-          d.getUTCMinutes(),
-          d.getUTCSeconds(),
-          d.getUTCMilliseconds(),
-        );
+        lt = utcPartsFromMs(input.epochMilliseconds).time;
       } else {
         throw new ChroneraError(
           "CHRONERA_INVALID_TIME",
@@ -462,23 +438,11 @@ export function toTemporalPlainTime(
       "toInstant" in input &&
       typeof (input as { toInstant?: unknown }).toInstant === "function"
     ) {
-      const inst = (input as { toInstant(): Instant }).toInstant();
-      const d = new Date(inst.epochMilliseconds);
-      lt = localTime(
-        d.getUTCHours(),
-        d.getUTCMinutes(),
-        d.getUTCSeconds(),
-        d.getUTCMilliseconds(),
-      );
+      lt = utcPartsFromMs(
+        (input as { toInstant(): Instant }).toInstant().epochMilliseconds,
+      ).time;
     } else if (input instanceof Date) {
-      const inst = instantFromDate(input);
-      const d = new Date(inst.epochMilliseconds);
-      lt = localTime(
-        d.getUTCHours(),
-        d.getUTCMinutes(),
-        d.getUTCSeconds(),
-        d.getUTCMilliseconds(),
-      );
+      lt = utcPartsFromMs(instantFromDate(input).epochMilliseconds).time;
     } else {
       throw new ChroneraError(
         "CHRONERA_INVALID_TIME",
@@ -486,39 +450,26 @@ export function toTemporalPlainTime(
       );
     }
   } else if (typeof input === "number") {
-    const inst = instantFromEpochMilliseconds(input);
-    const d = new Date(inst.epochMilliseconds);
-    lt = localTime(
-      d.getUTCHours(),
-      d.getUTCMinutes(),
-      d.getUTCSeconds(),
-      d.getUTCMilliseconds(),
-    );
+    lt = utcPartsFromMs(
+      instantFromEpochMilliseconds(input).epochMilliseconds,
+    ).time;
   } else if (typeof input === "string") {
     const trimmed = input.trim().replace(/^T/i, "");
     const match = /^(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?$/.exec(
       trimmed,
     );
     if (match) {
-      const h = Number.parseInt(match[1]!, 10);
-      const m = Number.parseInt(match[2]!, 10);
-      const s = match[3] ? Number.parseInt(match[3], 10) : 0;
-      const ms = match[4]
-        ? Number.parseInt((match[4] + "000").slice(0, 3), 10)
-        : 0;
-      lt = localTime(h, m, s, ms);
+      lt = localTime(
+        Number.parseInt(match[1]!, 10),
+        Number.parseInt(match[2]!, 10),
+        match[3] ? Number.parseInt(match[3], 10) : 0,
+        match[4] ? Number.parseInt((match[4] + "000").slice(0, 3), 10) : 0,
+      );
     } else if (isIXDTF(trimmed)) {
       const f = getZonedFields(parseIXDTF(trimmed));
       lt = localTime(f.hour, f.minute, f.second, f.millisecond);
     } else {
-      const inst = parseInstant(trimmed);
-      const d = new Date(inst.epochMilliseconds);
-      lt = localTime(
-        d.getUTCHours(),
-        d.getUTCMinutes(),
-        d.getUTCSeconds(),
-        d.getUTCMilliseconds(),
-      );
+      lt = utcPartsFromMs(parseInstant(trimmed).epochMilliseconds).time;
     }
   } else {
     throw new ChroneraError(
@@ -527,27 +478,17 @@ export function toTemporalPlainTime(
     );
   }
 
-  const isoStr = formatTimeIso(lt.hour, lt.minute, lt.second, lt.millisecond);
-  const runtimeTemporal = getRuntimeTemporal(options);
-  if (runtimeTemporal?.PlainTime?.from) {
-    return runtimeTemporal.PlainTime.from(isoStr);
-  }
+  const isoStr = formatTimeIso(lt);
+  const native = getRuntimeTemporal(options)?.PlainTime;
+  if (native?.from) return native.from(isoStr);
 
-  return Object.freeze({
-    [Symbol.toStringTag]: "Temporal.PlainTime",
+  return freezeTemporal("Temporal.PlainTime", isoStr, {
     hour: lt.hour,
     minute: lt.minute,
     second: lt.second,
     millisecond: lt.millisecond,
     microsecond: 0,
     nanosecond: 0,
-    toString(): string {
-      return isoStr;
-    },
-    toJSON(): string {
-      return isoStr;
-    },
-    valueOf: throwTemporalValueOf,
   });
 }
 
@@ -575,24 +516,12 @@ export function toTemporalPlainDateTime(
       );
       calendarId = input.calendar === "gregory" ? "iso8601" : input.calendar;
     } else if (input.kind === "instant") {
-      const d = new Date(input.epochMilliseconds);
-      ldt = localDateTime(
-        localDate(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()),
-        localTime(
-          d.getUTCHours(),
-          d.getUTCMinutes(),
-          d.getUTCSeconds(),
-          d.getUTCMilliseconds(),
-        ),
-      );
+      const parts = utcPartsFromMs(input.epochMilliseconds);
+      ldt = localDateTime(parts.date, parts.time);
     } else if (input.kind === "calendar-date") {
-      calendarId = input.calendar;
-      const greg = convertCalendarDate(input, "gregory").value;
-      const m = greg.month ?? parseGregorianMonthCode(greg.monthCode) ?? 1;
-      ldt = localDateTime(
-        localDate(greg.year, m, greg.day),
-        localTime(0, 0, 0, 0),
-      );
+      const extracted = extractCalendarDateAsGregorian(input);
+      calendarId = extracted.calendarId;
+      ldt = localDateTime(extracted.ld, localTime(0, 0, 0, 0));
     } else {
       throw new ChroneraError(
         "CHRONERA_INVALID_DATE",
@@ -607,10 +536,9 @@ export function toTemporalPlainDateTime(
     input.includes("T")
   ) {
     const [datePart, timePart] = input.trim().split("T");
-    const d = parseLocalDate(datePart!);
     const t = toTemporalPlainTime(timePart!, { useNative: false });
     ldt = localDateTime(
-      d,
+      parseLocalDate(datePart!),
       localTime(t.hour, t.minute, t.second, t.millisecond),
     );
   } else {
@@ -634,31 +562,22 @@ export function toTemporalPlainDateTime(
     calendarId = pd.calendarId;
   }
 
-  const isoStr = `${pad4(ldt.date.year)}-${pad2(ldt.date.month)}-${pad2(
-    ldt.date.day,
-  )}T${formatTimeIso(
-    ldt.time.hour,
-    ldt.time.minute,
-    ldt.time.second,
-    ldt.time.millisecond,
-  )}${
+  const calSuffix =
     calendarId !== "iso8601" && calendarId !== "gregory"
       ? `[u-ca=${calendarId}]`
-      : ""
-  }`;
+      : "";
+  const isoStr = `${pad4(ldt.date.year)}-${pad2(ldt.date.month)}-${pad2(
+    ldt.date.day,
+  )}T${formatTimeIso(ldt.time)}${calSuffix}`;
 
-  const runtimeTemporal = getRuntimeTemporal(options);
-  if (runtimeTemporal?.PlainDateTime?.from) {
-    return runtimeTemporal.PlainDateTime.from(isoStr);
-  }
+  const native = getRuntimeTemporal(options)?.PlainDateTime;
+  if (native?.from) return native.from(isoStr);
 
-  const monthCode = formatGregorianMonthCode(ldt.date.month);
-  return Object.freeze({
-    [Symbol.toStringTag]: "Temporal.PlainDateTime",
+  return freezeTemporal("Temporal.PlainDateTime", isoStr, {
     year: ldt.date.year,
     month: ldt.date.month,
     day: ldt.date.day,
-    monthCode,
+    monthCode: formatGregorianMonthCode(ldt.date.month),
     hour: ldt.time.hour,
     minute: ldt.time.minute,
     second: ldt.time.second,
@@ -669,13 +588,6 @@ export function toTemporalPlainDateTime(
     isoYear: ldt.date.year,
     isoMonth: ldt.date.month,
     isoDay: ldt.date.day,
-    toString(): string {
-      return isoStr;
-    },
-    toJSON(): string {
-      return isoStr;
-    },
-    valueOf: throwTemporalValueOf,
   });
 }
 
@@ -695,11 +607,9 @@ export function toTemporalInstant(
     inst = instantFromDate(input);
   } else if (typeof input === "string") {
     const trimmed = input.trim();
-    if (isIXDTF(trimmed)) {
-      inst = parseIXDTF(trimmed).instant;
-    } else {
-      inst = parseInstant(trimmed);
-    }
+    inst = isIXDTF(trimmed)
+      ? parseIXDTF(trimmed).instant
+      : parseInstant(trimmed);
   } else if (typeof input === "object" && input !== null) {
     if (isDomainPrimitive(input)) {
       if (input.kind === "instant") {
@@ -730,27 +640,15 @@ export function toTemporalInstant(
     );
   }
 
-  const runtimeTemporal = getRuntimeTemporal(options);
-  if (runtimeTemporal?.Instant?.fromEpochMilliseconds) {
-    return runtimeTemporal.Instant.fromEpochMilliseconds(
-      inst.epochMilliseconds,
-    );
+  const native = getRuntimeTemporal(options)?.Instant;
+  if (native?.fromEpochMilliseconds) {
+    return native.fromEpochMilliseconds(inst.epochMilliseconds);
   }
 
   const isoStr = new Date(inst.epochMilliseconds).toISOString();
-  const epochNanoseconds = BigInt(inst.epochMilliseconds) * 1_000_000n;
-
-  return Object.freeze({
-    [Symbol.toStringTag]: "Temporal.Instant",
+  return freezeTemporal("Temporal.Instant", isoStr, {
     epochMilliseconds: inst.epochMilliseconds,
-    epochNanoseconds,
-    toString(): string {
-      return isoStr;
-    },
-    toJSON(): string {
-      return isoStr;
-    },
-    valueOf: throwTemporalValueOf,
+    epochNanoseconds: BigInt(inst.epochMilliseconds) * 1_000_000n,
   });
 }
 
@@ -797,13 +695,11 @@ export function toTemporalZonedDateTime(
       }
     ).toZonedDateTime(timeZone, calendar);
   } else {
-    const tz = timeZone ?? "UTC";
-    const cal = calendar ?? "iso8601";
     const inst = toTemporalInstant(input, { useNative: false });
     zdt = zonedDateTime(
       instantFromEpochMilliseconds(inst.epochMilliseconds),
-      tz,
-      cal,
+      timeZone ?? "UTC",
+      calendar ?? "iso8601",
     );
   }
 
@@ -812,25 +708,19 @@ export function toTemporalZonedDateTime(
     includeCalendar: calendarId !== "iso8601",
   });
 
-  const runtimeTemporal = getRuntimeTemporal(options);
-  if (runtimeTemporal?.ZonedDateTime?.from) {
-    return runtimeTemporal.ZonedDateTime.from(ixdtfStr);
-  }
+  const native = getRuntimeTemporal(options)?.ZonedDateTime;
+  if (native?.from) return native.from(ixdtfStr);
 
   const fields = getZonedFields(zdt);
-  const epochNanoseconds = BigInt(zdt.instant.epochMilliseconds) * 1_000_000n;
-  const monthCode = formatGregorianMonthCode(fields.month);
-
-  return Object.freeze({
-    [Symbol.toStringTag]: "Temporal.ZonedDateTime",
+  return freezeTemporal("Temporal.ZonedDateTime", ixdtfStr, {
     epochMilliseconds: zdt.instant.epochMilliseconds,
-    epochNanoseconds,
+    epochNanoseconds: BigInt(zdt.instant.epochMilliseconds) * 1_000_000n,
     timeZoneId: zdt.timeZone,
     calendarId,
     year: fields.year,
     month: fields.month,
     day: fields.day,
-    monthCode,
+    monthCode: formatGregorianMonthCode(fields.month),
     hour: fields.hour,
     minute: fields.minute,
     second: fields.second,
@@ -839,15 +729,19 @@ export function toTemporalZonedDateTime(
     nanosecond: 0,
     offset: fields.offsetString,
     offsetNanoseconds: fields.offsetMilliseconds * 1_000_000,
-    toString(): string {
-      return ixdtfStr;
-    },
-    toJSON(): string {
-      return ixdtfStr;
-    },
-    valueOf: throwTemporalValueOf,
   });
 }
+
+const DURATION_KEYS = [
+  "years",
+  "months",
+  "weeks",
+  "days",
+  "hours",
+  "minutes",
+  "seconds",
+  "milliseconds",
+] as const;
 
 /**
  * Converts a Chronera `Duration` object or ISO 8601 duration string (`"P1Y2M3DT4H"`)
@@ -865,25 +759,7 @@ export function toTemporalDuration(
     );
   }
 
-  const years = dur.years ?? 0;
-  const months = dur.months ?? 0;
-  const weeks = dur.weeks ?? 0;
-  const days = dur.days ?? 0;
-  const hours = dur.hours ?? 0;
-  const minutes = dur.minutes ?? 0;
-  const seconds = dur.seconds ?? 0;
-  const milliseconds = dur.milliseconds ?? 0;
-
-  const values = [
-    years,
-    months,
-    weeks,
-    days,
-    hours,
-    minutes,
-    seconds,
-    milliseconds,
-  ];
+  const values = DURATION_KEYS.map((k) => dur[k] ?? 0);
   const hasPositive = values.some((v) => v > 0);
   const hasNegative = values.some((v) => v < 0);
   if (hasPositive && hasNegative) {
@@ -894,35 +770,24 @@ export function toTemporalDuration(
   }
 
   const sign: -1 | 0 | 1 = hasPositive ? 1 : hasNegative ? -1 : 0;
-  const blank = sign === 0;
   const isoStr = durationToISO(dur);
 
-  const runtimeTemporal = getRuntimeTemporal(options);
-  if (runtimeTemporal?.Duration?.from) {
-    return runtimeTemporal.Duration.from(isoStr);
-  }
+  const native = getRuntimeTemporal(options)?.Duration;
+  if (native?.from) return native.from(isoStr);
 
-  return Object.freeze({
-    [Symbol.toStringTag]: "Temporal.Duration",
-    years,
-    months,
-    weeks,
-    days,
-    hours,
-    minutes,
-    seconds,
-    milliseconds,
+  return freezeTemporal("Temporal.Duration", isoStr, {
+    years: values[0]!,
+    months: values[1]!,
+    weeks: values[2]!,
+    days: values[3]!,
+    hours: values[4]!,
+    minutes: values[5]!,
+    seconds: values[6]!,
+    milliseconds: values[7]!,
     microseconds: 0,
     nanoseconds: 0,
     sign,
-    blank,
-    toString(): string {
-      return isoStr;
-    },
-    toJSON(): string {
-      return isoStr;
-    },
-    valueOf: throwTemporalValueOf,
+    blank: sign === 0,
   });
 }
 
@@ -951,15 +816,11 @@ export function fromTemporalPlainDate(
   if (typeof input === "string") {
     const trimmed = input.trim();
     const bracketIdx = trimmed.indexOf("[");
-    const datePart = bracketIdx !== -1 ? trimmed.slice(0, bracketIdx) : trimmed;
-    return parseLocalDate(datePart.slice(0, 10));
+    return parseLocalDate(
+      (bracketIdx !== -1 ? trimmed.slice(0, bracketIdx) : trimmed).slice(0, 10),
+    );
   }
   if (typeof input === "object" && input !== null) {
-    const year = typeof input.isoYear === "number" ? input.isoYear : input.year;
-    const month =
-      typeof input.isoMonth === "number" ? input.isoMonth : input.month;
-    const day = typeof input.isoDay === "number" ? input.isoDay : input.day;
-
     if (
       typeof input.isoYear !== "number" &&
       typeof input.calendarId === "string" &&
@@ -968,8 +829,7 @@ export function fromTemporalPlainDate(
       "toString" in input &&
       typeof input.toString === "function"
     ) {
-      const str = input.toString();
-      const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(str);
+      const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(input.toString());
       if (match) {
         return localDate(
           Number.parseInt(match[1]!, 10),
@@ -978,7 +838,11 @@ export function fromTemporalPlainDate(
         );
       }
     }
-    return localDate(year, month, day);
+    return localDate(
+      input.isoYear ?? input.year,
+      input.isoMonth ?? input.month,
+      input.isoDay ?? input.day,
+    );
   }
   throw new ChroneraError(
     "CHRONERA_INVALID_DATE",
@@ -1053,14 +917,15 @@ export function fromTemporalPlainDateTime(
     );
   }
   if (typeof input === "object" && input !== null) {
-    const d = fromTemporalPlainDate(input);
-    const t = localTime(
-      input.hour ?? 0,
-      input.minute ?? 0,
-      input.second ?? 0,
-      input.millisecond ?? 0,
+    return localDateTime(
+      fromTemporalPlainDate(input),
+      localTime(
+        input.hour ?? 0,
+        input.minute ?? 0,
+        input.second ?? 0,
+        input.millisecond ?? 0,
+      ),
     );
-    return localDateTime(d, t);
   }
   throw new ChroneraError(
     "CHRONERA_INVALID_DATE",
@@ -1083,10 +948,9 @@ export function fromTemporalInstant(
 ): Instant {
   if (typeof input === "string") {
     const trimmed = input.trim();
-    if (isIXDTF(trimmed)) {
-      return parseIXDTF(trimmed).instant;
-    }
-    return parseInstant(trimmed);
+    return isIXDTF(trimmed)
+      ? parseIXDTF(trimmed).instant
+      : parseInstant(trimmed);
   }
   if (typeof input === "object" && input !== null) {
     if (
@@ -1096,8 +960,9 @@ export function fromTemporalInstant(
       return instantFromEpochMilliseconds(Math.trunc(input.epochMilliseconds));
     }
     if (typeof input.epochNanoseconds === "bigint") {
-      const ms = Number(input.epochNanoseconds / 1_000_000n);
-      return instantFromEpochMilliseconds(ms);
+      return instantFromEpochMilliseconds(
+        Number(input.epochNanoseconds / 1_000_000n),
+      );
     }
   }
   throw new ChroneraError(
@@ -1121,18 +986,18 @@ export function fromTemporalZonedDateTime(
       }
     | string,
 ): ZonedDateTime {
-  if (typeof input === "string") {
-    return parseIXDTF(input);
-  }
+  if (typeof input === "string") return parseIXDTF(input);
   if (
     typeof input === "object" &&
     input !== null &&
     typeof input.timeZoneId === "string"
   ) {
-    const inst = fromTemporalInstant(input);
     const rawCal = input.calendarId ?? "gregory";
-    const cal: CalendarId = rawCal === "iso8601" ? "gregory" : rawCal;
-    return zonedDateTime(inst, input.timeZoneId, cal);
+    return zonedDateTime(
+      fromTemporalInstant(input),
+      input.timeZoneId,
+      rawCal === "iso8601" ? "gregory" : rawCal,
+    );
   }
   throw new ChroneraError(
     "CHRONERA_INVALID_DATE",
@@ -1159,29 +1024,14 @@ export function fromTemporalDuration(
       }
     | string,
 ): Duration {
-  if (typeof input === "string") {
-    return parseDuration(input);
-  }
+  if (typeof input === "string") return parseDuration(input);
   if (typeof input === "object" && input !== null) {
-    const result: {
-      years?: number;
-      months?: number;
-      weeks?: number;
-      days?: number;
-      hours?: number;
-      minutes?: number;
-      seconds?: number;
-      milliseconds?: number;
-    } = {};
-    if (input.years) result.years = input.years;
-    if (input.months) result.months = input.months;
-    if (input.weeks) result.weeks = input.weeks;
-    if (input.days) result.days = input.days;
-    if (input.hours) result.hours = input.hours;
-    if (input.minutes) result.minutes = input.minutes;
-    if (input.seconds) result.seconds = input.seconds;
-    if (input.milliseconds) result.milliseconds = input.milliseconds;
-    return result;
+    const result: Record<string, number> = {};
+    for (const k of DURATION_KEYS) {
+      const val = input[k];
+      if (val) result[k] = val;
+    }
+    return result as Duration;
   }
   throw new ChroneraError(
     "CHRONERA_INVALID_DATE",
