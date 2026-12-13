@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
 import { chronera, Chronera } from "../../src/chronera.js";
+import {
+  localTime,
+  localDateTime,
+  localDate,
+  thailandHolidays,
+} from "../../src/index.js";
 
 describe("Chronera Fluent Wrapper - Instantiation & Conversions", () => {
   it("instantiates from string ISO date", () => {
@@ -212,5 +218,102 @@ describe("Chronera Fluent Wrapper - Formatting & Serialization", () => {
     expect(mayEnd.adjustBusinessDate("modified-following").toString()).toBe(
       "2026-05-29",
     );
+  });
+
+  it("covers all Chronera fluent conversion, zoned arithmetic, bank business days, formatting, and Thai helper branches", () => {
+    const ld = localDate(2026, 9, 27);
+    const base = chronera(ld);
+    expect(chronera(base)).toBe(base);
+
+    // LocalDateTime, CalendarDate, LocalTime conversions & unsupported errors
+    const ldt = chronera(localDateTime(ld, localTime(10, 30, 0, 0)));
+    expect(ldt.toLocalDate()).toEqual(ld);
+    expect(ldt.toInstant().epochMilliseconds).toBe(
+      Date.UTC(2026, 8, 27, 10, 30, 0, 0),
+    );
+
+    const cal = base.toCalendar("buddhist");
+    expect(cal.toCalendar("iso8601").toLocalDate()).toEqual(ld);
+    expect(() => cal.toInstant()).toThrow();
+
+    const timeOnly = chronera(localTime(8, 0, 0, 0));
+    expect(() => timeOnly.toLocalDate()).toThrow();
+
+    // Zoned arithmetic & IXDTF
+    const zoned = base.toZoned("Asia/Bangkok", "gregory");
+    expect(zoned.toZoned("UTC").toZonedDateTime().timeZone).toBe("UTC");
+    expect(zoned.toZonedDateTime()).toBe(zoned.value);
+    expect(zoned.toIXDTF()).toContain("[Asia/Bangkok]");
+    expect(zoned.toLocalDate()).toEqual(ld);
+    expect(zoned.addDays(1).toLocalDate()).toEqual(localDate(2026, 9, 28));
+    expect(zoned.addMonths(1).toLocalDate()).toEqual(localDate(2026, 10, 27));
+    expect(zoned.addYears(1).toLocalDate()).toEqual(localDate(2027, 9, 27));
+    expect(
+      zoned.addHours(2).addMinutes(15).addSeconds(30).subtractSeconds(30).kind,
+    ).toBe("zoned-date-time");
+    expect(
+      zoned
+        .addDuration({ days: 2 })
+        .subtractDuration({ days: 1 })
+        .toLocalDate(),
+    ).toEqual(localDate(2026, 9, 28));
+    expect(zoned.format()).toContain("[Asia/Bangkok]");
+    expect(zoned.format({ locale: "en-US", dateStyle: "medium" })).toBeTypeOf(
+      "string",
+    );
+    expect(zoned.toTemporalZonedDateTime().timeZoneId).toBe("Asia/Bangkok");
+
+    // Local arithmetic, boundaries, instant formatting & comparison
+    expect(
+      base.addDuration({ days: 3 }).subtractDuration({ days: 1 }).toString(),
+    ).toBe("2026-09-29");
+    expect(base.startOfDay().toISOString()).toBe("2026-09-27T00:00:00.000Z");
+    expect(base.endOfDay().toISOString()).toBe("2026-09-27T23:59:59.999Z");
+    const instChron = chronera("2026-09-27T12:00:00Z");
+    expect(
+      instChron.addSeconds(30).subtractSeconds(30).isEqual(instChron),
+    ).toBe(true);
+    expect(instChron.isBefore(instChron.addMinutes(5))).toBe(true);
+    expect(instChron.addHours(1).subtractHours(0).isAfter(instChron)).toBe(
+      true,
+    );
+    expect(instChron.formatDayjs("YYYY-MM-DD HH:mm")).toBe("2026-09-27 12:00");
+    expect(instChron.format("YYYY/MM/DD", { syntax: "dayjs" })).toBe(
+      "2026/09/27",
+    );
+    expect(
+      instChron.format({ locale: "en-US", dateStyle: "short" }),
+    ).toBeTypeOf("string");
+    expect(instChron.toZoned("Asia/Bangkok").kind).toBe("zoned-date-time");
+
+    // Holidays, bank business days, resolveBusinessDaysOptions variants, & Thai fluent methods
+    expect(base.isPublicHoliday(["TH", "US"])).toBeTypeOf("boolean");
+    expect(base.isBusinessDay(thailandHolidays)).toBeTypeOf("boolean");
+    expect(base.isBusinessDay(["TH"])).toBeTypeOf("boolean");
+    expect(
+      base.isBusinessDay({ holidays: "TH", weekendDays: [6, 7] }),
+    ).toBeTypeOf("boolean");
+    expect(chronera("2026-05-01").isBankHoliday("TH")).toBe(true);
+    expect(chronera("2026-05-04").isBankBusinessDay("TH")).toBeTypeOf(
+      "boolean",
+    );
+    expect(chronera("2026-09-25").addBankBusinessDays(1, "TH").toString()).toBe(
+      "2026-09-28",
+    );
+    expect(
+      chronera("2026-09-28").subtractBankBusinessDays(1, "TH").toString(),
+    ).toBe("2026-09-25");
+    expect(
+      chronera("2026-09-28").diffInBankBusinessDays("2026-09-25", "TH"),
+    ).toBe(1);
+
+    expect(chronera("2026-10-15").getThaiFiscalYear().fiscalYearBE).toBe(2570);
+    expect(
+      chronera("2026-10-29").getThaiLunarDate().lunarMonth,
+    ).toBeGreaterThanOrEqual(1);
+    expect(chronera("2026-10-29").isWanPhra()).toBeTypeOf("boolean");
+    expect(
+      chronera("2026-10-29").formatThaiLunarDate({ thaiDigits: true }).length,
+    ).toBeGreaterThan(0);
   });
 });

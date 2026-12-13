@@ -151,5 +151,94 @@ describe("RFC 5545 RRULE Engine", () => {
       const monthlyTh = rruleToHuman("FREQ=MONTHLY;BYMONTHDAY=15", "th");
       expect(monthlyTh).toBe("ทุกเดือนในวันที่ 15");
     });
+
+    it("covers YEARLY, MONTHLY negative/bare BYDAY, WEEKLY WKST, UNTIL strings, and humanizer variants", () => {
+      const dtstart = localDate(2026, 1, 1);
+
+      // YEARLY with BYMONTH & interval
+      const yearly = parseRRule(
+        "FREQ=YEARLY;INTERVAL=2;BYMONTH=3,9;COUNT=4",
+        dtstart,
+      );
+      expect(yearly.all()).toHaveLength(4);
+      expect(yearly.next(localDate(2025, 1, 1))).not.toBeNull();
+      expect(yearly.next(localDate(2040, 1, 1))).toBeNull();
+      expect(yearly.nextN(localDate(2026, 1, 1), 0)).toEqual([]);
+      expect(yearly.toHuman("en")).toContain("Every 2 years");
+      expect(yearly.toHuman("th")).toContain("ทุกๆ 2 ปี");
+      expect(rruleToHuman("FREQ=YEARLY", "en")).toBe("Every year");
+      expect(rruleToHuman("FREQ=YEARLY", "th")).toBe("ทุกปี");
+
+      // MONTHLY bare BYDAY, negative ordinal (-1FR = last Friday), negative BYMONTHDAY (-1), and default
+      const lastFri = parseRRule("FREQ=MONTHLY;BYDAY=-1FR;COUNT=2", dtstart);
+      expect(lastFri.all()).toHaveLength(2);
+      expect(lastFri.toHuman("en")).toContain("last Friday");
+      expect(lastFri.toHuman("th")).toContain("สุดท้าย");
+
+      const allFridays = parseRRule("FREQ=MONTHLY;BYDAY=FR;COUNT=3", dtstart);
+      expect(allFridays.all()).toHaveLength(3);
+
+      const lastDay = parseRRule("FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=2", dtstart);
+      expect(lastDay.all()).toHaveLength(2);
+      expect(lastDay.toHuman("en")).toContain("day -1");
+
+      const monthlyDefault = parseRRule(
+        "FREQ=MONTHLY;INTERVAL=2;COUNT=2",
+        dtstart,
+      );
+      expect(monthlyDefault.all()).toHaveLength(2);
+      expect(monthlyDefault.toHuman("en")).toContain("Every 2 months");
+      expect(monthlyDefault.toHuman("th")).toContain("ทุกๆ 2 เดือน");
+      expect(rruleToHuman("FREQ=MONTHLY", "en")).toBe("Every month");
+      expect(rruleToHuman("FREQ=MONTHLY", "th")).toBe("ทุกเดือน");
+      expect(rruleToHuman("FREQ=MONTHLY;BYDAY=2TU", "en")).toContain("second");
+      expect(rruleToHuman("FREQ=MONTHLY;BYDAY=3WE", "th")).toContain("ที่สาม");
+      expect(rruleToHuman("FREQ=MONTHLY;BYDAY=4TH", "en")).toContain("4th");
+
+      // WEEKLY with WKST & interval > 1 & without BYDAY
+      const weeklyWkst = parseRRule(
+        "FREQ=WEEKLY;INTERVAL=2;WKST=SU;COUNT=3",
+        new Date("2026-01-01T00:00:00Z"),
+      );
+      expect(weeklyWkst.all()).toHaveLength(3);
+      expect(weeklyWkst.toString()).toContain("WKST=SU");
+      expect(weeklyWkst.toHuman("en")).toBe("Every 2 weeks, 3 times");
+      expect(weeklyWkst.toHuman("th")).toBe("ทุกๆ 2 สัปดาห์ ทั้งหมด 3 ครั้ง");
+      expect(rruleToHuman("FREQ=WEEKLY", "en")).toBe("Every week");
+      expect(rruleToHuman("FREQ=WEEKLY", "th")).toBe("ทุกสัปดาห์");
+      expect(rruleToHuman("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO", "en")).toContain(
+        "Every 2 weeks on Monday",
+      );
+      expect(rruleToHuman("FREQ=WEEKLY;INTERVAL=2;BYDAY=MO", "th")).toContain(
+        "ทุกๆ 2 สัปดาห์",
+      );
+      expect(rruleToHuman("FREQ=DAILY;INTERVAL=3", "en")).toBe("Every 3 days");
+      expect(rruleToHuman("FREQ=DAILY;INTERVAL=3", "th")).toBe("ทุกๆ 3 วัน");
+
+      // rruleToString UNTIL, BYMONTH, BYMONTHDAY, BYSETPOS
+      const serialized = rruleToString({
+        freq: "YEARLY",
+        until: instantFromEpochMilliseconds(Date.UTC(2030, 0, 1)),
+        byMonth: [6],
+        byMonthDay: [15],
+        bySetPos: [1],
+        wkst: "SU",
+      });
+      expect(serialized).toContain("UNTIL=20300101T000000Z");
+      expect(serialized).toContain("BYMONTH=6");
+      expect(serialized).toContain("BYMONTHDAY=15");
+      expect(serialized).toContain("BYSETPOS=1");
+      expect(serialized).toContain("WKST=SU");
+
+      // Error branches
+      expect(() => parseRRule("FREQ=DAILY;UNTIL=bad")).toThrow();
+      expect(() => parseRRule("FREQ=MONTHLY;BYDAY=XX")).toThrow();
+      expect(() => parseRRule("FREQ=YEARLY;BYMONTH=13")).toThrow();
+      expect(() => parseRRule("FREQ=MONTHLY;BYMONTHDAY=0")).toThrow();
+      expect(() => parseRRule("INTERVAL=2")).toThrow();
+      expect(() =>
+        parseRRule("FREQ=DAILY", "bad" as unknown as Date),
+      ).toThrow();
+    });
   });
 });

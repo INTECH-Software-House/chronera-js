@@ -373,16 +373,15 @@ export function formatZonedDateTime(
   zdt: ZonedDateTime,
   patternOrOptions?: string | Readonly<FormatDateOptions>,
 ): string {
-  const defaultPattern = "yyyy-MM-dd'T'HH:mm:ss.SSSXXX '['VV']'";
   if (typeof patternOrOptions === "string") {
     return formatInTimeZone(zdt.instant, zdt.timeZone, patternOrOptions);
   }
-  return formatInTimeZone(
+  return `${formatInTimeZone(
     zdt.instant,
     zdt.timeZone,
-    defaultPattern,
+    "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
     patternOrOptions,
-  );
+  )}[${zdt.timeZone}]`;
 }
 
 /**

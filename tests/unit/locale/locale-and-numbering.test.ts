@@ -24,6 +24,15 @@ describe("locale and numbering systems", () => {
     expect(() => validateAndResolveLocale("invalid_locale!")).toThrow(
       ChroneraError,
     );
+    expect(() => validateAndResolveLocale(123 as unknown as string)).toThrow(
+      ChroneraError,
+    );
+    expect(() => validateAndResolveLocale("   ")).toThrow(ChroneraError);
+    expect(() =>
+      validateAndResolveLocale(
+        Array.from({ length: 17 }, () => "en").join(","),
+      ),
+    ).toThrow(ChroneraError);
   });
 
   it("translates digits between Latin and Arabic/Thai numbering systems", () => {

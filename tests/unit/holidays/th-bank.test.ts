@@ -3,12 +3,14 @@ import {
   isBankHoliday,
   getBankHolidays,
   isPublicHoliday,
+  getHolidayDetailsAll,
   isBankBusinessDay,
   addBankBusinessDays,
   diffInBankBusinessDays,
   addBusinessDays,
   chronera,
   localDate,
+  calendarDate,
   thailandBankHolidays,
 } from "../../../src/index.js";
 
@@ -174,6 +176,23 @@ describe("Bank of Thailand (BOT / ธปท.) Financial Holidays Calendar", () =
       expect(isPublicHoliday("2036-07-08", "TH")).toBe(true);
       expect(isPublicHoliday("2036-07-09", "TH")).toBe(true); // Khao Phansa
       expect(isBankHoliday("2036-07-09", "TH")).toBe(false); // Banks open on Khao Phansa
+
+      // Multi-country bank holiday queries & CalendarDate normalization
+      expect(isBankHoliday("2026-05-01", ["TH", "US"])).toBe(true);
+      expect(isBankHoliday("2026-07-04", ["TH", "US"])).toBe(true);
+      expect(isBankHoliday("2026-05-11", "US")).toBe(false);
+      expect(getBankHolidays(2026, ["TH", "US"]).length).toBeGreaterThan(20);
+      expect(
+        getHolidayDetailsAll("2026-01-01", ["TH", "US"]).length,
+      ).toBeGreaterThanOrEqual(2);
+      const buddhistNewYear = calendarDate({
+        calendar: "buddhist",
+        year: 2569,
+        monthCode: "M01",
+        month: 1,
+        day: 1,
+      });
+      expect(isPublicHoliday(buddhistNewYear, "TH")).toBe(true);
     });
   });
 });

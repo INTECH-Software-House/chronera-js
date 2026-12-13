@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { gregorianAdapter } from "../../../src/calendar/gregory/adapter.js";
+import { isGregorianLeapYear } from "../../../src/calendar/gregory/leap-year.js";
 import { isLeapYear } from "../../../src/operations/validate.js";
 
 describe("Gregorian calendar", () => {
@@ -14,6 +15,7 @@ describe("Gregorian calendar", () => {
     "returns $expected for Gregorian year $year",
     ({ year, expected }) => {
       expect(isLeapYear(year, "gregory")).toBe(expected);
+      expect(isGregorianLeapYear(year)).toBe(expected);
     },
   );
 

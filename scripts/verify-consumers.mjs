@@ -116,7 +116,37 @@ if (!parsed.success || parsed.value.year !== 2026) {
 console.log("Consumer verification test passed successfully!");
 `;
 
-function testPackageManager(name, installCmd, runCmd) {
+const CJS_TEST_SCRIPT_CONTENT = `
+const assert = require("node:assert");
+const root = require("@intech-software/chronera");
+const cal = require("@intech-software/chronera/calendar");
+const fmt = require("@intech-software/chronera/format");
+const prs = require("@intech-software/chronera/parse");
+const hol = require("@intech-software/chronera/holidays");
+const sch = require("@intech-software/chronera/scheduling");
+const thaiMod = require("@intech-software/chronera/thai");
+const tempMod = require("@intech-software/chronera/temporal");
+
+assert.strictEqual(typeof root.chronera, "function");
+assert.strictEqual(typeof root.localDate, "function");
+assert.strictEqual(typeof root.isPublicHoliday, "function");
+assert.strictEqual(typeof cal.convertCalendarDate, "function");
+assert.strictEqual(typeof fmt.formatDate, "function");
+assert.strictEqual(typeof prs.safeParseLocalDate, "function");
+assert.strictEqual(typeof hol.getHolidayCalendar, "function");
+assert.strictEqual(typeof sch.parseCron, "function");
+
+const fy = thaiMod.thai.fiscalYear("2026-10-15");
+assert.strictEqual(fy.fiscalYearBE, 2570);
+assert.strictEqual(fy.quarter, 1);
+
+const pd = tempMod.temporal.toPlainDate("2026-10-29");
+assert.strictEqual(pd.toString(), "2026-10-29");
+
+console.log("Consumer CJS require() verification test passed successfully!");
+`;
+
+function testPackageManager(name, installCmd, runEsmCmd, runCjsCmd) {
   console.log(`\n--- Testing ${name} ---`);
   const tempDir = fs.mkdtempSync(
     path.join(os.tmpdir(), `chronera-test-${name}-`),
@@ -133,6 +163,7 @@ function testPackageManager(name, installCmd, runCmd) {
       JSON.stringify(pkgJson, null, 2),
     );
     fs.writeFileSync(path.join(tempDir, "test.js"), TEST_SCRIPT_CONTENT);
+    fs.writeFileSync(path.join(tempDir, "test.cjs"), CJS_TEST_SCRIPT_CONTENT);
 
     const childEnv = {
       ...process.env,
@@ -144,13 +175,21 @@ function testPackageManager(name, installCmd, runCmd) {
     console.log(`[${name}] Executing: ${fullInstallCmd}`);
     execSync(fullInstallCmd, { cwd: tempDir, stdio: "inherit", env: childEnv });
 
-    console.log(`[${name}] Executing test runner...`);
-    const output = execSync(runCmd, {
+    console.log(`[${name}] Executing ESM test runner...`);
+    const esmOutput = execSync(runEsmCmd, {
       cwd: tempDir,
       encoding: "utf8",
       env: childEnv,
     });
-    console.log(`[${name}] Output: ${output.trim()}`);
+    console.log(`[${name}] ESM Output: ${esmOutput.trim()}`);
+
+    console.log(`[${name}] Executing CJS test runner...`);
+    const cjsOutput = execSync(runCjsCmd, {
+      cwd: tempDir,
+      encoding: "utf8",
+      env: childEnv,
+    });
+    console.log(`[${name}] CJS Output: ${cjsOutput.trim()}`);
     console.log(`[${name}] PASSED 🟢`);
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
@@ -162,6 +201,7 @@ testPackageManager(
   "npm",
   (tarball) => `npm install --no-audit --no-fund "${tarball}"`,
   "node test.js",
+  "node test.cjs",
 );
 
 // 2. pnpm
@@ -169,6 +209,7 @@ testPackageManager(
   "pnpm",
   (tarball) => `pnpm add "${tarball}"`,
   "node test.js",
+  "node test.cjs",
 );
 
 // 3. yarn
@@ -177,6 +218,7 @@ testPackageManager(
   (tarball) =>
     `yarn add "@intech-software/chronera@file:${tarball.replace(/\\/g, "/")}"`,
   "yarn node test.js",
+  "yarn node test.cjs",
 );
 
 function isCommandAvailable(cmd) {
@@ -191,7 +233,12 @@ function isCommandAvailable(cmd) {
 
 // 4. bun
 if (isCommandAvailable("bun")) {
-  testPackageManager("bun", (tarball) => `bun add "${tarball}"`, "bun test.js");
+  testPackageManager(
+    "bun",
+    (tarball) => `bun add "${tarball}"`,
+    "bun test.js",
+    "bun test.cjs",
+  );
 } else {
   console.log("\n--- Testing bun ---");
   console.log("[bun] Skipped (bun binary not present in runner environment)");

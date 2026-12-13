@@ -196,5 +196,62 @@ describe("Thai Fiscal Year & Tax Deadlines Engine", () => {
       expect(thai.isBankHoliday("2026-05-01")).toBe(true); // National Labour Day is a BOT bank holiday
       expect(thai.isBankBusinessDay("2026-05-01")).toBe(false);
     });
+
+    it("covers epoch ms, IXDTF, CalendarDate inputs, Dec->Jan rollovers, bank calendar tax rules, and error guards", async () => {
+      const { calendarDate } = await import("../../../src/index.js");
+      const { resolveThaiLocalDate, getThaiFiscalYear } =
+        await import("../../../src/operations/thai-fiscal.js");
+
+      // resolveThaiLocalDate all input variants
+      expect(resolveThaiLocalDate(Date.UTC(2026, 9, 15))).toEqual(
+        localDate(2026, 10, 15),
+      );
+      expect(
+        resolveThaiLocalDate("2026-10-15T07:00:00+07:00[Asia/Bangkok]"),
+      ).toEqual(localDate(2026, 10, 15));
+      expect(resolveThaiLocalDate("2026-10-15T07:00:00Z")).toEqual(
+        localDate(2026, 10, 15),
+      );
+      expect(
+        getThaiFiscalYear(
+          calendarDate({
+            calendar: "gregory",
+            year: 2026,
+            monthCode: "M10",
+            month: 10,
+            day: 15,
+          }),
+        ).fiscalYearBE,
+      ).toBe(2570);
+      expect(() =>
+        resolveThaiLocalDate(
+          calendarDate({
+            calendar: "gregory",
+            year: 2026,
+            monthCode: "M13L",
+            day: 1,
+          }),
+        ),
+      ).toThrow();
+      expect(() => resolveThaiLocalDate(true as unknown as string)).toThrow();
+
+      // December tax periods rolling into next January + eFiling variants + calendar: "bank"
+      expect(getTaxFilingDeadline("PND1", 2026, 12).standardDeadline).toEqual(
+        localDate(2027, 1, 7),
+      );
+      expect(getTaxFilingDeadline("PP30", 2026, 12).standardDeadline).toEqual(
+        localDate(2027, 1, 15),
+      );
+      expect(
+        getTaxFilingDeadline("PND50", 2026, 12, { eFiling: true }).isEFiling,
+      ).toBe(true);
+      expect(
+        getTaxFilingDeadline("PND51", 2026, 6, { eFiling: true })
+          .standardDeadline,
+      ).toEqual(localDate(2026, 9, 8));
+      expect(
+        getTaxFilingDeadline("PND1", 2026, 4, { calendar: "bank" }).taxForm,
+      ).toBe("PND1");
+    });
   });
 });

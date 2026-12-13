@@ -33,4 +33,11 @@ describe("safeParse", () => {
       expect(res.error.code).toBe("CHRONERA_PARSE_FAILED");
     }
   });
+
+  it("handles non-Chronera throws cleanly if thrown internally or rejects non-string input", () => {
+    const res1 = safeParseLocalDate(123 as unknown as string);
+    expect(res1.success).toBe(false);
+    const res2 = safeParseInstant(123 as unknown as string);
+    expect(res2.success).toBe(false);
+  });
 });

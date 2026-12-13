@@ -628,7 +628,12 @@ export class Chronera {
 
   format(
     optionsOrPattern?:
-      string | Readonly<FormatDateOptions & { syntax?: "ldml" | "dayjs" }>,
+      | string
+      | Readonly<
+          (FormatDateOptions | FormatDateTimeOptions) & {
+            syntax?: "ldml" | "dayjs";
+          }
+        >,
     formatOptions?: { syntax?: "ldml" | "dayjs" },
   ): string {
     let resolvedPattern = optionsOrPattern;
@@ -642,10 +647,17 @@ export class Chronera {
     }
 
     if (this.#value.kind === "zoned-date-time") {
-      return formatZonedDateTime(
-        this.#value,
-        resolvedPattern as FormatDateOptions,
-      );
+      if (
+        typeof resolvedPattern === "string" ||
+        resolvedPattern === undefined
+      ) {
+        return formatZonedDateTime(this.#value, resolvedPattern);
+      }
+      return formatDateTime(this.#value.instant, {
+        timeZone: this.#value.timeZone,
+        calendar: this.#value.calendar,
+        ...(resolvedPattern as FormatDateTimeOptions),
+      });
     }
     if (typeof resolvedPattern === "string") {
       const inst = this.toInstant();

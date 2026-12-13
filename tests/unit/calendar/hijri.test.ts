@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   islamicCivilAdapter,
   islamicTblaAdapter,
+  islamicUmalquraAdapter,
 } from "../../../src/calendar/hijri/index.js";
 import { convertCalendarDate } from "../../../src/operations/convert-calendar-date.js";
 
@@ -35,5 +36,20 @@ describe("Hijri calendars", () => {
     expect(back.value.year).toBe(2026);
     expect(back.value.month).toBe(9);
     expect(back.value.day).toBe(2);
+  });
+
+  it("exposes islamic-umalqura adapter validator contract", () => {
+    const sample: CalendarDate = {
+      kind: "calendar-date",
+      calendar: "islamic-umalqura",
+      year: 1448,
+      monthCode: "M01",
+      month: 1,
+      day: 1,
+    };
+    expect(islamicUmalquraAdapter.identity.id).toBe("islamic-umalqura");
+    expect(islamicUmalquraAdapter.validator.validate(sample)).toEqual([]);
+    expect(islamicUmalquraAdapter.validator.daysInMonth(1448, "M01")).toBe(30);
+    expect(islamicUmalquraAdapter.validator.isLeapYear(1448)).toBe(false);
   });
 });

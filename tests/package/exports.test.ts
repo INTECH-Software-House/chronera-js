@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { createRequire } from "node:module";
 import { readFile } from "node:fs/promises";
 import * as Root from "../../dist/index.js";
 import * as Calendar from "../../dist/calendar/index.js";
@@ -334,5 +335,21 @@ describe("package exports", () => {
     expect(typeof TemporalExports.toTemporalInstant).toBe("function");
     expect(typeof TemporalExports.toTemporalZonedDateTime).toBe("function");
     expect(typeof TemporalExports.fromTemporalPlainDate).toBe("function");
+  });
+
+  it("loads dual CommonJS builds cleanly via createRequire", () => {
+    const require = createRequire(import.meta.url);
+    const cjsRoot = require("../../dist/cjs/index.js");
+    const cjsThai = require("../../dist/cjs/thai/index.js");
+    const cjsTemporal = require("../../dist/cjs/temporal/index.js");
+    const cjsPkg = require("../../dist/cjs/package.json");
+
+    expect(cjsPkg.type).toBe("commonjs");
+    expect(typeof cjsRoot.chronera).toBe("function");
+    expect(typeof cjsRoot.localDate).toBe("function");
+    expect(cjsThai.thai.fiscalYear("2026-10-15").fiscalYearBE).toBe(2570);
+    expect(cjsTemporal.temporal.toPlainDate("2026-10-29").toString()).toBe(
+      "2026-10-29",
+    );
   });
 });

@@ -1,9 +1,625 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="paper">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Chronera</title>
+    <title>
+      Chronera Workbench — Deterministic Date, Calendar, Temporal &amp; Thai
+      Enterprise Engine
+    </title>
+    <meta
+      name="description"
+      content="Live interactive engineering workbench for @intech-software/chronera v0.3.3 — Zero-dependency Dual ESM+CJS date/calendar, TC39 Temporal interop, Bank of Thailand settlement, Suriyayatra lunar, and Thai Payroll/Tax/SSO engines."
+    />
+    <meta property="og:title" content="Chronera Workbench (v0.3.3)" />
+    <meta
+      property="og:description"
+      content="Interactive live specification workbench for @intech-software/chronera — Multi-Calendar, IXDTF, TC39 Temporal, BOT Bank Holidays, Payroll, Tax &amp; Labour Section 118."
+    />
+    <meta
+      property="og:image"
+      content="https://intech-software-house.github.io/chronera-js/social-preview.svg"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="stylesheet" href="./styles.css" />
   </head>
-  <body style="margin: 0; background: #0b0d26"></body>
+  <body>
+    <main class="page-shell">
+      <header class="spec-bar">
+        <div class="brand-lockup">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span>@INTECH-SOFTWARE/CHRONERA</span>
+          <span class="badge">V0.3.3</span>
+          <span class="badge badge-pass">DUAL ESM + CJS</span>
+        </div>
+
+        <div class="bar-actions">
+          <button
+            type="button"
+            class="btn"
+            id="langToggle"
+            aria-label="Switch language"
+          >
+            LANG: EN / ไทย
+          </button>
+          <button
+            type="button"
+            class="btn"
+            id="themeToggle"
+            aria-label="Toggle contrast theme"
+          >
+            THEME: PAPER
+          </button>
+          <a
+            class="btn"
+            href="https://www.npmjs.com/package/@intech-software/chronera"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            NPM ↗
+          </a>
+          <a
+            class="btn btn-primary"
+            href="https://github.com/INTECH-Software-House/chronera-js"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GITHUB ↗
+          </a>
+        </div>
+      </header>
+
+      <section class="hero-grid" aria-label="Library summary">
+        <div class="hero-main">
+          <div class="hero-eyebrow" data-i18n="eyebrow">
+            LIVE RUNTIME SPECIFICATION · ZERO RUNTIME DEPENDENCIES · 17
+            TREE-SHAKABLE SUBPATHS
+          </div>
+          <h1 class="hero-title" data-i18n="heroTitle">
+            Precision Horology for Enterprise Dates, Multi-Calendars &amp; Thai
+            Compliance.
+          </h1>
+          <p class="hero-sub" data-i18n="heroSub">
+            Every calculation below runs live in your browser via native ES
+            Modules directly from the published Chronera build. No backend mock,
+            no polyfills, no Date rollover surprises.
+          </p>
+        </div>
+
+        <div class="hero-telemetry">
+          <div>
+            <div class="install-box">
+              <span id="installCmd">pnpm add @intech-software/chronera</span>
+              <button type="button" class="btn" id="copyInstall">COPY</button>
+            </div>
+          </div>
+
+          <div class="stat-strip">
+            <div class="stat-cell">
+              <div class="stat-label">DEPENDENCIES</div>
+              <div class="stat-val">0 ("{}")</div>
+            </div>
+            <div class="stat-cell">
+              <div class="stat-label">MODULE TARGET</div>
+              <div class="stat-val">ESM + CJS</div>
+            </div>
+            <div class="stat-cell">
+              <div class="stat-label">ENGINE CLOCK</div>
+              <div class="stat-val" id="liveClock">--:--:--</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <nav class="tabs-nav" role="tablist" aria-label="Workbench modules">
+        <button
+          type="button"
+          class="tab-btn"
+          role="tab"
+          aria-selected="true"
+          aria-controls="panel-calendar"
+          id="tab-calendar"
+        >
+          <span class="tab-num">01 /</span>&nbsp;<span data-i18n="tab1"
+            >Multi-Calendar &amp; Temporal</span
+          >
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          aria-controls="panel-holidays"
+          id="tab-holidays"
+        >
+          <span class="tab-num">02 /</span>&nbsp;<span data-i18n="tab2"
+            >TH vs TH-BOT &amp; Suriyayatra</span
+          >
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          aria-controls="panel-enterprise"
+          id="tab-enterprise"
+        >
+          <span class="tab-num">03 /</span>&nbsp;<span data-i18n="tab3"
+            >Thai Payroll, Tax, SSO &amp; Banking</span
+          >
+        </button>
+        <button
+          type="button"
+          class="tab-btn"
+          role="tab"
+          aria-selected="false"
+          aria-controls="panel-recipes"
+          id="tab-recipes"
+        >
+          <span class="tab-num">04 /</span>&nbsp;<span data-i18n="tab4"
+            >Dual ESM/CJS &amp; Stack Recipes</span
+          >
+        </button>
+      </nav>
+
+      <!-- TAB 01: Multi-Calendar, Official Presets & TC39 Temporal -->
+      <section
+        id="panel-calendar"
+        class="panel active"
+        role="tabpanel"
+        aria-labelledby="tab-calendar"
+      >
+        <div class="control-strip">
+          <div class="field">
+            <label for="calDateInput">ISO DATE (LOCALDATE)</label>
+            <input id="calDateInput" type="date" value="2026-10-29" />
+          </div>
+          <div class="field">
+            <label for="calTzInput">IANA TIME ZONE</label>
+            <select id="calTzInput">
+              <option value="Asia/Bangkok" selected>
+                Asia/Bangkok (+07:00)
+              </option>
+              <option value="Asia/Tokyo">Asia/Tokyo (+09:00)</option>
+              <option value="UTC">UTC (+00:00)</option>
+              <option value="America/New_York">America/New_York (DST)</option>
+              <option value="Europe/Berlin">Europe/Berlin (CET/CEST)</option>
+              <option value="Asia/Singapore">Asia/Singapore (+08:00)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>HISTORICAL / ENTERPRISE PRESETS</label>
+            <div class="preset-row" id="calPresetRow">
+              <button
+                type="button"
+                class="chip-btn active"
+                data-date="2026-10-29"
+              >
+                2026-10-29 · FY2570 Q1
+              </button>
+              <button type="button" class="chip-btn" data-date="2019-05-01">
+                2019-05-01 · Reiwa 1
+              </button>
+              <button type="button" class="chip-btn" data-date="2026-05-31">
+                2026-05-31 · Visakha EOM
+              </button>
+              <button type="button" class="chip-btn" data-date="2029-04-14">
+                2029-04-14 · Songkran Sat
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="split-grid">
+          <div class="split-col">
+            <div class="section-head">
+              <h2>O(1) ABSOLUTEDAY CALENDAR LEDGER</h2>
+              <span class="section-tag" id="calPivotMeta">JDN —</span>
+            </div>
+            <table class="ledger-table">
+              <thead>
+                <tr>
+                  <th>SYSTEM</th>
+                  <th>OUTPUT</th>
+                  <th>ERA / YEAR</th>
+                  <th>STATUS</th>
+                </tr>
+              </thead>
+              <tbody id="calLedgerBody"></tbody>
+            </table>
+          </div>
+
+          <div class="split-col">
+            <div class="section-head">
+              <h2>OFFICIAL LEGAL PRESETS &amp; TC39 TEMPORAL INTEROP</h2>
+              <span class="section-tag" id="temporalSupportBadge"
+                >TC39 BRIDGE</span
+              >
+            </div>
+            <div class="kv-grid" id="calPresetsGrid"></div>
+            <div style="margin-top: 14px">
+              <div class="section-head">
+                <h2>GENERATED CODE &amp; TEMPORAL JSON OUTPUT</h2>
+                <span class="section-tag">ZERO POLYFILL</span>
+              </div>
+              <pre class="code-block" id="calTemporalOutput"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 02: TH Civil vs TH-BOT Bank Holidays & Royal Suriyayatra -->
+      <section
+        id="panel-holidays"
+        class="panel"
+        role="tabpanel"
+        aria-labelledby="tab-holidays"
+      >
+        <div class="control-strip">
+          <div class="field">
+            <label for="holYearInput">YEAR (2020–2100+ SURIYAYATRA)</label>
+            <select id="holYearInput">
+              <option value="2026" selected>2026 (2569 B.E.)</option>
+              <option value="2027">
+                2027 (2570 B.E. — Visakha/Asarnha Collision)
+              </option>
+              <option value="2029">
+                2029 (2572 B.E. — Songkran Apr 14–15 Cascade)
+              </option>
+              <option value="2031">
+                2031 (2574 B.E. — Adhikamasa Leap Month)
+              </option>
+              <option value="2036">
+                2036 (2579 B.E. — Algorithmic Suriyayatra)
+              </option>
+              <option value="2050">
+                2050 (2593 B.E. — Long-Horizon Verification)
+              </option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="holFilterSelect">VIEW FILTER</label>
+            <select id="holFilterSelect">
+              <option value="all" selected>
+                All Official Dates (TH + TH-BOT)
+              </option>
+              <option value="diff">
+                Divergences Only (Labour / Ploughing / Khao Phansa /
+                Substitution)
+              </option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="lunarDateInput">WAN PHRA / SURIYAYATRA DATE</label>
+            <input id="lunarDateInput" type="date" value="2026-07-29" />
+          </div>
+        </div>
+
+        <div class="split-grid">
+          <div class="split-col">
+            <div class="section-head">
+              <h2>CIVIL (TH) VS BANK OF THAILAND (TH-BOT) SCHEDULE</h2>
+              <span class="section-tag" id="holCountTag">0 RECORDS</span>
+            </div>
+            <table class="ledger-table">
+              <thead>
+                <tr>
+                  <th>DATE</th>
+                  <th>OBSERVANCE</th>
+                  <th>TH (CIVIL)</th>
+                  <th>TH-BOT (BANK)</th>
+                </tr>
+              </thead>
+              <tbody id="holCompareBody"></tbody>
+            </table>
+          </div>
+
+          <div class="split-col">
+            <div class="section-head">
+              <h2>ROYAL SURIYAYATRA LUNAR &amp; WAN PHRA TELEMETRY</h2>
+              <span class="section-tag">CHRONERA/THAI</span>
+            </div>
+            <div class="kv-grid" id="lunarTelemetryGrid"></div>
+            <div style="margin-top: 14px">
+              <div class="section-head">
+                <h2>ALL WAN PHRA DAYS IN SELECTED MONTH</h2>
+                <span class="section-tag" id="wanPhraMonthTag">MONTH</span>
+              </div>
+              <pre class="code-block" id="wanPhraListOutput"></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 03: Thai Enterprise Calculators -->
+      <section
+        id="panel-enterprise"
+        class="panel"
+        role="tabpanel"
+        aria-labelledby="tab-enterprise"
+      >
+        <div class="calc-grid">
+          <!-- 1. Payday & BOT Settlement -->
+          <div class="calc-card">
+            <div class="section-head">
+              <h2>01 · CORPORATE PAYDAY (TH-BOT ROLLBACK)</h2>
+              <span class="section-tag">thai.payday()</span>
+            </div>
+            <div class="calc-controls">
+              <div class="field">
+                <label for="payYear">YEAR (CE/BE)</label>
+                <input
+                  id="payYear"
+                  type="number"
+                  value="2026"
+                  min="2020"
+                  max="2600"
+                  style="width: 96px"
+                />
+              </div>
+              <div class="field">
+                <label for="payMonth">MONTH</label>
+                <select id="payMonth">
+                  <option value="1">01 · Jan</option>
+                  <option value="2">02 · Feb</option>
+                  <option value="3">03 · Mar</option>
+                  <option value="4">04 · Apr</option>
+                  <option value="5">05 · May (Visakha)</option>
+                  <option value="6">06 · Jun</option>
+                  <option value="7">07 · Jul</option>
+                  <option value="8">08 · Aug</option>
+                  <option value="9">09 · Sep</option>
+                  <option value="10" selected>10 · Oct (Chulalongkorn)</option>
+                  <option value="11">11 · Nov</option>
+                  <option value="12">12 · Dec</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="payDayType">SCHEDULE</label>
+                <select id="payDayType">
+                  <option value="25" selected>25th of Month</option>
+                  <option value="eom">End of Month (EOM)</option>
+                  <option value="15">15th of Month</option>
+                </select>
+              </div>
+            </div>
+            <div class="kv-grid" id="paydayResultGrid"></div>
+          </div>
+
+          <!-- 2. Revenue Department Tax Deadlines -->
+          <div class="calc-card">
+            <div class="section-head">
+              <h2>02 · THAI REVENUE TAX DEADLINES</h2>
+              <span class="section-tag">thai.taxDeadline()</span>
+            </div>
+            <div class="calc-controls">
+              <div class="field">
+                <label for="taxForm">FORM</label>
+                <select id="taxForm">
+                  <option value="PND1">PND1 (ภ.ง.ด. 1)</option>
+                  <option value="PND3">PND3 (ภ.ง.ด. 3)</option>
+                  <option value="PND53" selected>PND53 (ภ.ง.ด. 53)</option>
+                  <option value="PP30">PP30 (ภ.พ. 30 VAT)</option>
+                  <option value="PND50">PND50 (ภ.ง.ด. 50 Annual CIT)</option>
+                  <option value="PND51">PND51 (ภ.ง.ด. 51 Mid-Year CIT)</option>
+                  <option value="PND90">PND90 (ภ.ง.ด. 90 PIT)</option>
+                  <option value="PND91">PND91 (ภ.ง.ด. 91 PIT)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="taxYear">TAX YEAR</label>
+                <input
+                  id="taxYear"
+                  type="number"
+                  value="2026"
+                  min="2020"
+                  max="2600"
+                  style="width: 90px"
+                />
+              </div>
+              <div class="field">
+                <label for="taxMonth">PERIOD MO</label>
+                <input
+                  id="taxMonth"
+                  type="number"
+                  value="11"
+                  min="1"
+                  max="12"
+                  style="width: 72px"
+                />
+              </div>
+              <div class="field">
+                <label for="taxEFiling">CHANNEL</label>
+                <select id="taxEFiling">
+                  <option value="true" selected>e-Filing (+8 days)</option>
+                  <option value="false">Paper Filing</option>
+                </select>
+              </div>
+            </div>
+            <div class="kv-grid" id="taxResultGrid"></div>
+          </div>
+
+          <!-- 3. SSO Ceiling & Labour Protection Section 118 -->
+          <div class="calc-card">
+            <div class="section-head">
+              <h2>03 · SSO 2569 &amp; LABOUR SECTION 118 SEVERANCE</h2>
+              <span class="section-tag"
+                >thai.ssoContribution() + severancePay()</span
+              >
+            </div>
+            <div class="calc-controls">
+              <div class="field">
+                <label for="empSalary">MONTHLY SALARY (THB)</label>
+                <input
+                  id="empSalary"
+                  type="number"
+                  value="35000"
+                  min="0"
+                  step="500"
+                  style="width: 120px"
+                />
+              </div>
+              <div class="field">
+                <label for="empHireDate">HIRE DATE</label>
+                <input id="empHireDate" type="date" value="2021-01-01" />
+              </div>
+              <div class="field">
+                <label for="empTermDate">EVALUATION / END</label>
+                <input id="empTermDate" type="date" value="2026-10-29" />
+              </div>
+            </div>
+            <div class="kv-grid" id="ssoLabourGrid"></div>
+          </div>
+
+          <!-- 4. Thai Banking Day-Count Interest -->
+          <div class="calc-card">
+            <div class="section-head">
+              <h2>04 · BANKING DAY-COUNT &amp; WHT INTEREST</h2>
+              <span class="section-tag">thai.accruedInterest()</span>
+            </div>
+            <div class="calc-controls">
+              <div class="field">
+                <label for="bankPrincipal">PRINCIPAL (THB)</label>
+                <input
+                  id="bankPrincipal"
+                  type="number"
+                  value="1000000"
+                  step="10000"
+                  style="width: 130px"
+                />
+              </div>
+              <div class="field">
+                <label for="bankRate">RATE (% P.A.)</label>
+                <input
+                  id="bankRate"
+                  type="number"
+                  value="3.65"
+                  step="0.05"
+                  style="width: 84px"
+                />
+              </div>
+              <div class="field">
+                <label for="bankConvention">CONVENTION</label>
+                <select id="bankConvention">
+                  <option value="ACT/365" selected>ACT/365</option>
+                  <option value="ACT/360">ACT/360</option>
+                  <option value="ACT/ACT">ACT/ACT (ISDA)</option>
+                  <option value="30/360">30/360</option>
+                </select>
+              </div>
+            </div>
+            <div class="kv-grid" id="bankInterestGrid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 04: Dual ESM/CJS & Stack Recipes -->
+      <section
+        id="panel-recipes"
+        class="panel"
+        role="tabpanel"
+        aria-labelledby="tab-recipes"
+      >
+        <div class="control-strip">
+          <div class="field">
+            <label>SELECT PRODUCTION RUNTIME / STACK</label>
+            <div class="preset-row" id="recipeSelector">
+              <button
+                type="button"
+                class="chip-btn active"
+                data-recipe="nestjs"
+              >
+                NestJS / CommonJS require()
+              </button>
+              <button type="button" class="chip-btn" data-recipe="nextjs">
+                Next.js App Router (ESM + Thai)
+              </button>
+              <button type="button" class="chip-btn" data-recipe="zod">
+                Zod v4 / Standard Schema
+              </button>
+              <button type="button" class="chip-btn" data-recipe="drizzle">
+                Drizzle ORM (Zero-Drift SQL)
+              </button>
+              <button type="button" class="chip-btn" data-recipe="temporal">
+                TC39 Temporal Interop Bridge
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="split-grid">
+          <div class="split-col">
+            <div class="section-head">
+              <h2>COPY-READY INTEGRATION SNIPPET</h2>
+              <button type="button" class="btn" id="copyRecipeBtn">
+                COPY SNIPPET
+              </button>
+            </div>
+            <pre class="code-block" id="recipeCodeBlock"></pre>
+          </div>
+
+          <div class="split-col">
+            <div class="section-head">
+              <h2>LIVE VALIDATION SANDBOX (CHRONERA CORE)</h2>
+              <span class="section-tag">STRICT ISO PARSER</span>
+            </div>
+            <div class="calc-controls">
+              <div class="field" style="flex: 1">
+                <label for="liveParseInput"
+                  >TEST STRICT INPUT (REJECTS FEBRUARY 30 / ROLLOVER)</label
+                >
+                <input id="liveParseInput" type="text" value="2026-02-30" />
+              </div>
+            </div>
+            <div class="kv-grid" id="liveParseGrid"></div>
+            <div style="margin-top: 14px">
+              <div class="section-head">
+                <h2>17 TREE-SHAKABLE SUBPATH ENTRYPOINTS</h2>
+                <span class="section-tag">ESM + CJS VERIFIED</span>
+              </div>
+              <pre class="code-block">
+@intech-software/chronera             (Core + Fluent + All)
+@intech-software/chronera/thai        (Fiscal, Tax, OT, Payday, SSO, Lunar)
+@intech-software/chronera/temporal    (Zero-dep TC39 Temporal Interop)
+@intech-software/chronera/calendar    (10 Cultural &amp; Astronomical Calendars)
+@intech-software/chronera/holidays    (15 Countries + TH-BOT + Suriyayatra)
+@intech-software/chronera/scheduling  (Cron, RFC 5545 RRULE, ICS, Buckets)
+@intech-software/chronera/drizzle     (PostgreSQL / MySQL / SQLite Columns)
+@intech-software/chronera/zod         (Zod v3/v4 Date &amp; Business-Day Rules)
+@intech-software/chronera/valibot     (Valibot v1 Pipelines)
+@intech-software/chronera/arktype     (ArkType v2 Schemas)
+@intech-software/chronera/standard    (Standard Schema ~standard v1)
+@intech-software/chronera/superjson   (Lossless Next.js RSC / tRPC)
+@intech-software/chronera/react       (React 18/19 useNow / useTimeAgo / Grid)
+@intech-software/chronera/compat      (Day.js / Moment Drop-In Wrapper)
+@intech-software/chronera/testing     (Deterministic Mock Clock &amp; Generators)</pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer-bar">
+        <span
+          >INTECH SOFTWARE HOUSE · APACHE-2.0 LICENSE · ZERO DEPENDENCIES</span
+        >
+        <span>
+          <a
+            href="https://github.com/INTECH-Software-House/chronera-js/blob/main/docs/SPECIFICATION.md"
+            >SPECIFICATION</a
+          >
+          ·
+          <a
+            href="https://github.com/INTECH-Software-House/chronera-js/blob/main/CHANGELOG.md"
+            >CHANGELOG</a
+          >
+          ·
+          <a href="https://www.npmjs.com/package/@intech-software/chronera"
+            >NPM REGISTRY</a
+          >
+        </span>
+      </footer>
+    </main>
+
+    <script type="module" src="./app.js"></script>
+  </body>
 </html>

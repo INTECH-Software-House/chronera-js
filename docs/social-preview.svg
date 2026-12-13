@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="title desc">
+  <title id="title">@intech-software/chronera — Universal Type-Safe Temporal, Multi-Calendar &amp; Thai Enterprise Library</title>
+  <desc id="desc">Swiss typographic specification card for Chronera v0.3.3 featuring Dual ESM/CJS support, 17 subpaths, zero dependencies, TC39 Temporal interop, and Thai Enterprise engines.</desc>
+  <rect width="1280" height="640" fill="#F6F5F0" />
+  <!-- Perimeter Swiss grid -->
+  <rect x="40" y="40" width="1200" height="560" fill="#FFFFFF" stroke="#111111" stroke-width="2" />
+  <line x1="40" y1="112" x2="1240" y2="112" stroke="#111111" stroke-width="1.5" />
+  <line x1="40" y1="448" x2="1240" y2="448" stroke="#111111" stroke-width="1.5" />
+  <line x1="840" y1="112" x2="840" y2="448" stroke="#D6D3CB" stroke-width="1.5" />
+  <line x1="340" y1="448" x2="340" y2="600" stroke="#D6D3CB" stroke-width="1.5" />
+  <line x1="640" y1="448" x2="640" y2="600" stroke="#D6D3CB" stroke-width="1.5" />
+  <line x1="940" y1="448" x2="940" y2="600" stroke="#D6D3CB" stroke-width="1.5" />
+
+  <!-- Top Header Strip -->
+  <rect x="64" y="62" width="14" height="14" fill="#C92A1D" />
+  <text x="92" y="75" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="16" font-weight="700" fill="#111111" letter-spacing="1.5">@INTECH-SOFTWARE/CHRONERA</text>
+  <text x="1216" y="75" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" font-weight="600" fill="#55544E">V0.3.3 · DUAL ESM+CJS · APACHE-2.0</text>
+
+  <!-- Main Display Typography -->
+  <text x="64" y="198" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="68" font-weight="800" fill="#111111" letter-spacing="-2.2">Chronera</text>
+  <text x="64" y="256" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="28" font-weight="500" fill="#2A2A27" letter-spacing="-0.4">Deterministic Date, Calendar, TC39 Temporal</text>
+  <text x="64" y="294" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="28" font-weight="500" fill="#2A2A27" letter-spacing="-0.4">&amp; Thai Enterprise Engine for TypeScript.</text>
+
+  <!-- Specification Pills (hard Swiss borders, no gradients) -->
+  <rect x="64" y="344" width="196" height="44" fill="#111111" />
+  <text x="162" y="372" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" font-weight="700" fill="#FFFFFF">0 DEPENDENCIES</text>
+
+  <rect x="272" y="344" width="212" height="44" fill="#F6F5F0" stroke="#111111" stroke-width="1.5" />
+  <text x="378" y="372" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" font-weight="700" fill="#111111">17 SUBPATH EXPORTS</text>
+
+  <rect x="496" y="344" width="180" height="44" fill="#F6F5F0" stroke="#111111" stroke-width="1.5" />
+  <text x="586" y="372" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" font-weight="700" fill="#C92A1D">91.7% COVERAGE</text>
+
+  <!-- Right Ledger Sample (Authentic Domain Output) -->
+  <text x="872" y="158" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="700" fill="#55544E" letter-spacing="1.2">LIVE SPECIFICATION OUTPUT</text>
+  <line x1="872" y1="176" x2="1208" y2="176" stroke="#D6D3CB" stroke-width="1" />
+
+  <text x="872" y="210" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#55544E">ISO / IXDTF</text>
+  <text x="1208" y="210" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#111111">2026-10-29+07:00</text>
+
+  <text x="872" y="250" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#55544E">TH BUDDHIST</text>
+  <text x="1208" y="250" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#111111">2569-10-29 (BE)</text>
+
+  <text x="872" y="290" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#55544E">JP IMPERIAL</text>
+  <text x="1208" y="290" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#111111">reiwa Y08 · M10 · 29</text>
+
+  <text x="872" y="330" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#55544E">TH FISCAL YR</text>
+  <text x="1208" y="330" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#C92A1D">FY 2570 · Q1</text>
+
+  <text x="872" y="370" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#55544E">SSO 2569 CAP</text>
+  <text x="1208" y="370" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#15623A">THB 17,500 · 875</text>
+
+  <text x="872" y="410" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#55544E">RUNTIME</text>
+  <text x="1208" y="410" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="700" fill="#111111">ESM + CommonJS</text>
+
+  <!-- Bottom 4-cell Metric Strip -->
+  <text x="64" y="492" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#55544E">01 / RUNTIME MATRIX</text>
+  <text x="64" y="532" font-family="Inter, sans-serif" font-size="22" font-weight="700" fill="#111111">Node · NestJS · Next.js</text>
+  <text x="64" y="564" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#55544E">Bun · Edge · Browser</text>
+
+  <text x="364" y="492" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#55544E">02 / MULTI-CALENDAR</text>
+  <text x="364" y="532" font-family="Inter, sans-serif" font-size="22" font-weight="700" fill="#111111">10 Calendar Adapters</text>
+  <text x="364" y="564" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#55544E">O(1) AbsoluteDay pivot</text>
+
+  <text x="664" y="492" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#55544E">03 / THAI ENTERPRISE</text>
+  <text x="664" y="532" font-family="Inter, sans-serif" font-size="22" font-weight="700" fill="#111111">BOT · Tax · SSO · S.118</text>
+  <text x="664" y="564" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#55544E">Suriyayatra &amp; Payroll</text>
+
+  <text x="964" y="492" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#55544E">04 / ECOSYSTEM</text>
+  <text x="964" y="532" font-family="Inter, sans-serif" font-size="22" font-weight="700" fill="#111111">Temporal · Zod · Drizzle</text>
+  <text x="964" y="564" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" fill="#55544E">Valibot · ArkType · React</text>
+</svg>

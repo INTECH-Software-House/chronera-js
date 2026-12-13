@@ -23,6 +23,9 @@ import {
   fromTemporalInstant,
   fromTemporalZonedDateTime,
   fromTemporalDuration,
+  type Instant,
+  type LocalDate,
+  type LocalTime,
   type TemporalNamespaceLike,
 } from "../../../src/index.js";
 
@@ -254,6 +257,226 @@ describe("TC39 Temporal Interop Bridge", () => {
       const res = toTemporalPlainDate("2026-10-29", { temporal: mockTemporal });
       expect(calledPlainDateFrom).toBe(true);
       expect(res.toString()).toBe("2026-10-29");
+
+      expect(isTemporalSupported({})).toBe(false);
+    });
+
+    it("covers all input coercion branches, validation errors, and native namespace delegation", () => {
+      const ld = localDate(2026, 10, 29);
+      const lt = localTime(9, 5, 0, 0);
+      const ldt = localDateTime(ld, lt);
+      const inst = instantFromEpochMilliseconds(Date.UTC(2026, 9, 29, 9, 5, 0));
+      const zdt = zonedDateTime(inst, "Asia/Bangkok", "buddhist");
+      const cal = calendarDate({
+        calendar: "buddhist",
+        year: 2569,
+        monthCode: "M10",
+        month: 10,
+        day: 29,
+      });
+
+      // isTemporalObject guards
+      expect(isTemporalObject(null)).toBe(false);
+      expect(isTemporalObject(ld)).toBe(false);
+      expect(
+        isTemporalObject({ epochMilliseconds: 0, epochNanoseconds: 0n }),
+      ).toBe(true);
+      expect(isTemporalObject({ sign: 0, blank: true })).toBe(true);
+      expect(
+        isTemporalObject({
+          hour: 1,
+          minute: 2,
+          second: 3,
+          microsecond: 0,
+          nanosecond: 0,
+        }),
+      ).toBe(true);
+      expect(
+        isTemporalObject({
+          year: 2026,
+          month: 1,
+          day: 1,
+          calendarId: "iso8601",
+        }),
+      ).toBe(true);
+      expect(isTemporalObject({})).toBe(false);
+
+      // toTemporalPlainDate all types + error paths
+      expect(toTemporalPlainDate(ldt, { useNative: false }).toString()).toBe(
+        "2026-10-29",
+      );
+      expect(
+        toTemporalPlainDate(zdt, { useNative: false }).toString(),
+      ).toContain("u-ca=buddhist");
+      expect(toTemporalPlainDate(inst, { useNative: false }).toString()).toBe(
+        "2026-10-29",
+      );
+      expect(
+        toTemporalPlainDate(new Date(inst.epochMilliseconds), {
+          useNative: false,
+        }).toString(),
+      ).toBe("2026-10-29");
+      expect(
+        toTemporalPlainDate(inst.epochMilliseconds, {
+          useNative: false,
+        }).toString(),
+      ).toBe("2026-10-29");
+      expect(
+        toTemporalPlainDate("2026-10-29T09:05:00Z", {
+          useNative: false,
+        }).toString(),
+      ).toBe("2026-10-29");
+      expect(
+        toTemporalPlainDate("2026-10-29T07:00:00+07:00[Asia/Bangkok]", {
+          useNative: false,
+        }).toString(),
+      ).toBe("2026-10-29");
+      expect(() => toTemporalPlainDate(lt as unknown as LocalDate)).toThrow();
+      expect(() => toTemporalPlainDate({} as unknown as LocalDate)).toThrow();
+      expect(() => toTemporalPlainDate(true as unknown as LocalDate)).toThrow();
+
+      // toTemporalPlainTime all types + error paths
+      expect(toTemporalPlainTime(ldt, { useNative: false }).hour).toBe(9);
+      expect(toTemporalPlainTime(zdt, { useNative: false }).hour).toBe(16);
+      expect(toTemporalPlainTime(inst, { useNative: false }).hour).toBe(9);
+      expect(
+        toTemporalPlainTime(chronera(inst), { useNative: false }).hour,
+      ).toBe(9);
+      expect(
+        toTemporalPlainTime(new Date(inst.epochMilliseconds), {
+          useNative: false,
+        }).hour,
+      ).toBe(9);
+      expect(
+        toTemporalPlainTime(inst.epochMilliseconds, { useNative: false }).hour,
+      ).toBe(9);
+      expect(
+        toTemporalPlainTime("2026-10-29T09:05:00+00:00[UTC]", {
+          useNative: false,
+        }).hour,
+      ).toBe(9);
+      expect(
+        toTemporalPlainTime("2026-10-29T09:05:00Z", { useNative: false }).hour,
+      ).toBe(9);
+      expect(() => toTemporalPlainTime(ld as unknown as LocalTime)).toThrow();
+      expect(() => toTemporalPlainTime({} as unknown as LocalTime)).toThrow();
+      expect(() =>
+        toTemporalPlainTime(false as unknown as LocalTime),
+      ).toThrow();
+
+      // toTemporalPlainDateTime all types + error paths
+      expect(toTemporalPlainDateTime(ld, { useNative: false }).hour).toBe(0);
+      expect(
+        toTemporalPlainDateTime(zdt, { useNative: false }).toString(),
+      ).toContain("u-ca=buddhist");
+      expect(toTemporalPlainDateTime(inst, { useNative: false }).hour).toBe(9);
+      expect(
+        toTemporalPlainDateTime(cal, { useNative: false }).calendarId,
+      ).toBe("buddhist");
+      expect(
+        toTemporalPlainDateTime("2026-10-29T11:22:33", { useNative: false })
+          .hour,
+      ).toBe(11);
+      expect(
+        toTemporalPlainDateTime("2026-10-29", { useNative: false }).hour,
+      ).toBe(0);
+      expect(() =>
+        toTemporalPlainDateTime(lt as unknown as LocalDate),
+      ).toThrow();
+
+      // toTemporalInstant all types + error paths
+      expect(
+        toTemporalInstant(new Date(0), { useNative: false }).epochMilliseconds,
+      ).toBe(0);
+      expect(
+        toTemporalInstant("2026-10-29T07:00:00+07:00[Asia/Bangkok]", {
+          useNative: false,
+        }).epochMilliseconds,
+      ).toBe(Date.UTC(2026, 9, 29, 0, 0, 0));
+      expect(
+        toTemporalInstant(zdt, { useNative: false }).epochMilliseconds,
+      ).toBe(inst.epochMilliseconds);
+      expect(() => toTemporalInstant(ld as unknown as Instant)).toThrow();
+      expect(() => toTemporalInstant({} as unknown as Instant)).toThrow();
+      expect(() => toTemporalInstant(null as unknown as Instant)).toThrow();
+
+      // toTemporalZonedDateTime from Instant & Date + fluent wrappers
+      expect(
+        toTemporalZonedDateTime(inst, undefined, undefined, {
+          useNative: false,
+        }).timeZoneId,
+      ).toBe("UTC");
+      expect(
+        toTemporalZonedDateTime(chronera(zdt), undefined, undefined, {
+          useNative: false,
+        }).timeZoneId,
+      ).toBe("Asia/Bangkok");
+      expect(chronera(ldt).toTemporalPlainTime({ useNative: false }).hour).toBe(
+        9,
+      );
+      expect(
+        chronera(ldt).toTemporalPlainDateTime({ useNative: false }).hour,
+      ).toBe(9);
+      expect(
+        chronera(inst).toTemporalInstant({ useNative: false })
+          .epochMilliseconds,
+      ).toBe(inst.epochMilliseconds);
+      expect(
+        chronera("2026-10-29").toTemporalZonedDateTime(
+          "Asia/Bangkok",
+          "gregory",
+          { useNative: false },
+        ).timeZoneId,
+      ).toBe("Asia/Bangkok");
+
+      // toTemporalDuration negative & string + error
+      expect(toTemporalDuration("-P2D", { useNative: false }).sign).toBe(-1);
+      expect(() => toTemporalDuration(null as unknown as string)).toThrow();
+
+      // fromTemporal* extra edge cases & error branches
+      expect(
+        fromTemporalPlainDate({
+          year: 2569,
+          month: 10,
+          day: 29,
+          calendarId: "buddhist",
+          toString: () => "2026-10-29[u-ca=buddhist]",
+        }),
+      ).toEqual(ld);
+      expect(() => fromTemporalPlainDate(123 as unknown as string)).toThrow();
+      expect(fromTemporalPlainTime({ hour: 7, minute: 30 })).toEqual(
+        localTime(7, 30, 0, 0),
+      );
+      expect(() => fromTemporalPlainTime(123 as unknown as string)).toThrow();
+      expect(fromTemporalPlainDateTime("2026-10-29T08:15:00")).toEqual(
+        localDateTime(ld, localTime(8, 15, 0, 0)),
+      );
+      expect(() =>
+        fromTemporalPlainDateTime(123 as unknown as string),
+      ).toThrow();
+      expect(
+        fromTemporalInstant("2026-10-29T07:00:00+07:00[Asia/Bangkok]")
+          .epochMilliseconds,
+      ).toBe(Date.UTC(2026, 9, 29, 0, 0, 0));
+      expect(
+        fromTemporalInstant("2026-10-29T00:00:00Z").epochMilliseconds,
+      ).toBe(Date.UTC(2026, 9, 29, 0, 0, 0));
+      expect(
+        fromTemporalInstant({ epochNanoseconds: 1_000_000n }).epochMilliseconds,
+      ).toBe(1);
+      expect(() => fromTemporalInstant({} as unknown as string)).toThrow();
+      expect(
+        fromTemporalZonedDateTime({
+          epochMilliseconds: 0,
+          timeZoneId: "UTC",
+          calendarId: "iso8601",
+        }).calendar,
+      ).toBe("gregory");
+      expect(() =>
+        fromTemporalZonedDateTime({} as unknown as string),
+      ).toThrow();
+      expect(fromTemporalDuration("P3D")).toEqual({ days: 3 });
+      expect(() => fromTemporalDuration(123 as unknown as string)).toThrow();
     });
   });
 });

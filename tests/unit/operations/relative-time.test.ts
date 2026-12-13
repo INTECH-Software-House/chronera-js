@@ -4,6 +4,12 @@ import {
   formatDistance,
   formatDistanceToNow,
   chronera,
+  localDate,
+  localTime,
+  localDateTime,
+  instantFromEpochMilliseconds,
+  zonedDateTime,
+  ChroneraError,
 } from "../../../src/index.js";
 import {
   withMockTime,
@@ -318,6 +324,175 @@ describe("Smart Relative Time & Humanizer (timeAgo / fromNow)", () => {
       } finally {
         restoreSystemTime();
       }
+    });
+  });
+
+  describe("Complete branch & locale unit coverage", () => {
+    it("resolves all input types and throws on invalid relative-time input", () => {
+      const base = Date.UTC(2026, 8, 27, 12, 0, 0);
+      expect(
+        timeAgo(instantFromEpochMilliseconds(base - 3600000), {
+          relativeTo: base,
+          locale: "en-US",
+        }),
+      ).toBe("1 hour ago");
+      expect(
+        timeAgo(
+          zonedDateTime(
+            instantFromEpochMilliseconds(base - 7200000),
+            "Asia/Bangkok",
+          ),
+          { relativeTo: base, locale: "en-US" },
+        ),
+      ).toBe("2 hours ago");
+      expect(
+        timeAgo(localDate(2026, 9, 26), {
+          relativeTo: localDate(2026, 9, 27),
+          locale: "en-US",
+        }),
+      ).toBe("yesterday");
+      expect(
+        timeAgo(localDateTime(localDate(2026, 9, 27), localTime(10, 0, 0)), {
+          relativeTo: localDateTime(
+            localDate(2026, 9, 27),
+            localTime(12, 0, 0),
+          ),
+          locale: "en-US",
+        }),
+      ).toBe("2 hours ago");
+      expect(
+        timeAgo("2026-09-26", { relativeTo: "2026-09-27", locale: "en-US" }),
+      ).toBe("yesterday");
+      expect(
+        timeAgo("2026-09-27T11:00:00+07:00[Asia/Bangkok]", {
+          relativeTo: "2026-09-27T12:00:00+07:00[Asia/Bangkok]",
+          locale: "en-US",
+        }),
+      ).toBe("1 hour ago");
+      expect(
+        timeAgo({ toDate: () => new Date(base - 120000) } as unknown as Date, {
+          relativeTo: base,
+          locale: "en-US",
+        }),
+      ).toBe("2 minutes ago");
+      expect(
+        timeAgo({ valueOf: () => base - 120000 } as unknown as number, {
+          relativeTo: base,
+          locale: "en-US",
+        }),
+      ).toBe("2 minutes ago");
+      expect(
+        timeAgo(null, { relativeTo: undefined as unknown as Date }),
+      ).toBeTypeOf("string");
+      expect(() =>
+        timeAgo({} as unknown as Date, { relativeTo: base }),
+      ).toThrowError(ChroneraError);
+    });
+
+    it("supports unit override, compact variants, addSuffix=false, and Thai natural idioms across all units", () => {
+      const base = Date.UTC(2026, 8, 27, 12, 0, 0);
+      const deltas = [
+        ["second", 30 * 1000],
+        ["minute", 5 * 60 * 1000],
+        ["hour", 2 * 3600 * 1000],
+        ["day", 4 * 86400 * 1000],
+        ["week", 2 * 7 * 86400 * 1000],
+        ["month", 62 * 86400 * 1000],
+        ["year", 400 * 86400 * 1000],
+      ] as const;
+
+      for (const [unit, delta] of deltas) {
+        // Explicit unit override + compact EN & TH
+        const enCompact = timeAgo(base - delta, {
+          relativeTo: base,
+          locale: "en",
+          compact: true,
+          unit,
+        });
+        expect(enCompact.length).toBeGreaterThan(0);
+
+        const thCompact = timeAgo(base - delta, {
+          relativeTo: base,
+          locale: "th",
+          compact: true,
+          unit,
+        });
+        expect(thCompact.length).toBeGreaterThan(0);
+
+        // addSuffix: false EN & TH
+        expect(
+          timeAgo(base - delta, {
+            relativeTo: base,
+            locale: "en",
+            addSuffix: false,
+            unit,
+          }),
+        ).toBeTypeOf("string");
+        expect(
+          timeAgo(base - delta, {
+            relativeTo: base,
+            locale: "th",
+            addSuffix: false,
+            unit,
+          }),
+        ).toBeTypeOf("string");
+
+        // Thai past & future with explicit unit & numeric: "always"
+        expect(
+          timeAgo(base - delta, {
+            relativeTo: base,
+            locale: "th",
+            unit,
+            numeric: "always",
+          }),
+        ).toContain("ที่แล้ว");
+        expect(
+          timeAgo(base + delta, {
+            relativeTo: base,
+            locale: "th",
+            unit,
+            numeric: "always",
+          }),
+        ).toContain("อีก ");
+      }
+
+      // Thai auto idioms (-1, +1, +2 days) and exact future second (<45s -> เมื่อสักครู่)
+      expect(
+        timeAgo(base - 86400 * 1000, { relativeTo: base, locale: "th" }),
+      ).toBe("เมื่อวานนี้");
+      expect(
+        timeAgo(base + 86400 * 1000, { relativeTo: base, locale: "th" }),
+      ).toBe("พรุ่งนี้");
+      expect(
+        timeAgo(base + 2 * 86400 * 1000, { relativeTo: base, locale: "th" }),
+      ).toBe("มะรืนนี้");
+      expect(
+        timeAgo(base - 10 * 1000, { relativeTo: base, locale: "th" }),
+      ).toBe("เมื่อสักครู่");
+
+      // English singular no-suffix & auto-threshold fallback to years
+      expect(
+        timeAgo(base - 60000, {
+          relativeTo: base,
+          locale: "en",
+          addSuffix: false,
+          unit: "minute",
+        }),
+      ).toBe("1 minute");
+      expect(
+        timeAgo(base - 400 * 86400 * 1000, {
+          relativeTo: base,
+          locale: "en",
+          compact: true,
+        }),
+      ).toBe("1y");
+      expect(
+        timeAgo(base - 400 * 86400 * 1000, {
+          relativeTo: base,
+          locale: "th",
+          compact: true,
+        }),
+      ).toBe("1 ปี");
     });
   });
 });

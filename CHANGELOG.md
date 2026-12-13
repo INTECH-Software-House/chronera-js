@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-13
+
+### Added
+
+- **Native Dual ESM + CommonJS Package Distribution (`package.json`, `tsconfig.cjs.json`, `scripts/build-package.mjs`)**:
+  - Emits full CommonJS mirrors (`./dist/cjs/*.js`, `./dist/cjs/*.d.ts`, and `dist/cjs/package.json` scoped `"type": "commonjs"`) alongside ESM (`./dist/*.js`, `./dist/*.d.ts`) across all **17 subpath exports** so `require("@intech-software/chronera")` and `require("@intech-software/chronera/thai")` work seamlessly in NestJS, Jest, and legacy CJS builds alongside ESM Next.js / Vite / Bun projects.
+  - Upgraded `scripts/check-package.mjs` (`publint --strict` & `attw --profile node16`) and `scripts/verify-consumers.mjs` to verify both ESM `import` and CJS `require()` across `npm`, `pnpm`, `yarn` (PnP), and `bun`.
+- **Swiss Typographic Live Interactive Workbench & GitHub Pages CI (`docs/`, `.github/workflows/pages.yml`)**:
+  - Built a live, zero-dependency, non-AI Swiss Horology interactive workbench (`docs/index.html`, `docs/styles.css`, `docs/app.js`, `docs/chronera/`) with bilingual EN/TH switch, Paper/Ink contrast toggle, O(1) 7-calendar ledger, `TH` vs `TH-BOT` holiday divergence & Suriyayatra lunar inspector, interactive Thai Enterprise calculators (Payday, Revenue Tax, SSO 1-10, Labour Section 118, BOT Interest), and live ISO validation sandbox.
+  - Added automated GitHub Pages deployment (`.github/workflows/pages.yml`), custom OpenGraph card (`docs/social-preview.svg`), concise high-converting `README.md`, extracted full `docs/SPECIFICATION.md`, and refreshed developer launch articles (`docs/devto-article.md`, `docs/reddit-post.md`, `docs/thai-launch-article.md`).
+
+### Fixed & Verified
+
+- **Test Coverage & Suite Rigor (`vitest.config.ts` Thresholds)**:
+  - Raised global test coverage cleanly past all `vitest.config.ts` quality gates to `91.71%` Statements, `85.08%` Branches, `95.78%` Functions, and `92.49%` Lines across `105` test files (`858` tests) by adding comprehensive coverage tests for `DayjsCompat`, `relative-time`, `temporal`, `resolve-primitive`, `rrule`, `time-buckets`, `time-series`, `holidays`, `thai-fiscal`, `thai-banking`, and `Chronera`.
+- **`formatZonedDateTime()` Default Pattern Fix (`src/operations/zoned-operations.ts`, `src/chronera.ts`)**:
+  - Fixed a pattern token crash where `formatZonedDateTime(zdt)` and `chronera(...).toZoned(...).format()` without an explicit pattern threw `Unsupported or unknown pattern token: "VV"`. Default formatting now returns RFC 9557 IXDTF output cleanly, and locale/style options delegate through `formatDateTime` in the zoned timezone.
+- **CI Workflow Cleanup**:
+  - Removed obsolete one-off `scheduled-release*.yml` workflow files.
+
 ## [0.3.2] - 2026-12-10
 
 ### Added

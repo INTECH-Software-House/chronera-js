@@ -10,6 +10,10 @@ import {
   chroneraDayjsPlugin,
 } from "../../../src/compat/index.js";
 import { chronera, Chronera } from "../../../src/chronera.js";
+import {
+  convertDayjsPattern,
+  isDayjsPattern,
+} from "../../../src/compat/patterns.js";
 
 describe("Day.js & Moment Compatibility Engine", () => {
   it("creates a DayjsCompat instance and formats with Day.js syntax", () => {
@@ -127,5 +131,104 @@ describe("Day.js & Moment Compatibility Engine", () => {
     expect(typeof inst.toChronera).toBe("function");
     const c = inst.toChronera();
     expect(c.format("yyyy-MM-dd")).toBe("2026-10-13");
+  });
+
+  it("supports all Day.js getters, immutable setters, startOf, endOf, add, subtract, and diff units", () => {
+    const d = dayjs("2026-06-15T10:20:30.400Z");
+    expect(dayjsCompat("2026-06-15T10:20:30.400Z").valueOf()).toBe(d.valueOf());
+
+    // Getters & immutable setters
+    expect(d.year()).toBe(2026);
+    expect(d.year(2028).year()).toBe(2028);
+    expect(typeof d.month()).toBe("number");
+    expect(d.month(0).month()).toBe(0);
+    expect(typeof d.date()).toBe("number");
+    expect(d.date(5).date()).toBe(5);
+    expect(typeof d.day()).toBe("number");
+    expect(d.day(3).day()).toBe(3);
+    expect(typeof d.hour()).toBe("number");
+    expect(d.hour(8).hour()).toBe(8);
+    expect(typeof d.minute()).toBe("number");
+    expect(d.minute(15).minute()).toBe(15);
+    expect(typeof d.second()).toBe("number");
+    expect(d.second(12).second()).toBe(12);
+    expect(typeof d.millisecond()).toBe("number");
+    expect(d.millisecond(750).millisecond()).toBe(750);
+
+    // Arithmetic across all units
+    const midnight = dayjs("2026-06-15T00:00:00Z");
+    expect(midnight.add(1, "year").year()).toBe(2027);
+    expect(midnight.add(2, "months").valueOf()).not.toBe(midnight.valueOf());
+    expect(midnight.add(1, "week").diff(midnight, "day")).toBe(7);
+    expect(midnight.add(3, "day").diff(midnight, "day")).toBe(3);
+    expect(d.add(4, "hour").diff(d, "hour")).toBe(4);
+    expect(d.add(10, "minute").diff(d, "minute")).toBe(10);
+    expect(d.add(15, "second").diff(d, "second")).toBe(15);
+    expect(d.add(250, "millisecond").valueOf()).toBe(d.valueOf() + 250);
+    expect(midnight.add(1).valueOf()).toBe(midnight.valueOf() + 1);
+    expect(
+      midnight.add(1, "unknown" as unknown as "day").diff(midnight, "day"),
+    ).toBe(1);
+    expect(midnight.subtract(2, "week").diff(midnight, "day")).toBe(-14);
+
+    // startOf & endOf all units
+    for (const unit of [
+      "year",
+      "month",
+      "week",
+      "day",
+      "hour",
+      "minute",
+      "second",
+    ] as const) {
+      expect(d.startOf(unit).valueOf()).toBeLessThanOrEqual(d.valueOf());
+      expect(d.endOf(unit).valueOf()).toBeGreaterThanOrEqual(d.valueOf());
+    }
+
+    // Format with & without pattern
+    expect(d.format()).toContain("2026-06-15");
+    expect(d.format("YYYY")).toBe("2026");
+
+    // Diff across all units + float
+    const later = d.add(14, "month").add(3, "day");
+    expect(later.diff(d, "year")).toBe(1);
+    expect(later.diff(d, "year", true)).toBeGreaterThan(1);
+    expect(later.diff(d, "month")).toBe(14);
+    expect(later.diff(d, "week")).toBeGreaterThanOrEqual(60);
+    expect(later.diff(d)).toBeGreaterThan(0);
+
+    // Comparisons & serialization
+    expect(d.isSame(d.clone())).toBe(true);
+    expect(d.isSame(d.add(1, "hour"), "day")).toBe(true);
+    expect(d.isBefore(later)).toBe(true);
+    expect(d.isBefore(later, "month")).toBe(true);
+    expect(later.isAfter(d)).toBe(true);
+    expect(later.isAfter(d, "month")).toBe(true);
+    expect(d.isSameOrBefore(d)).toBe(true);
+    expect(d.isSameOrAfter(d)).toBe(true);
+    expect(d.add(1, "day").isBetween(d, later, "day", "()")).toBe(true);
+    expect(d.isBetween(d, later, "day", "[]")).toBe(true);
+    expect(d.isBetween(d, later, "day", "[)")).toBe(true);
+    expect(d.add(1, "day").isBetween(d, later, "day", "(]")).toBe(true);
+    expect(d.toDate()).toBeInstanceOf(Date);
+    expect(d.toJSON()).toBe(d.toISOString());
+    expect(d.toString()).toBe(d.toISOString());
+    expect(d.unix()).toBe(Math.floor(d.valueOf() / 1000));
+
+    // Constructor normalization paths + compat patterns barrel
+    expect(dayjs(d).valueOf()).toBe(d.valueOf());
+    expect(dayjs(chronera("2026-06-15T10:20:30.400Z")).valueOf()).toBe(
+      d.valueOf(),
+    );
+    expect(
+      fromDayjs({ toISOString: () => "2026-06-15T00:00:00Z" }).toISOString(),
+    ).toContain("2026-06-15");
+    expect(
+      fromMoment({
+        valueOf: () => new Date("2026-06-15T00:00:00Z"),
+      }).toISOString(),
+    ).toContain("2026-06-15");
+    expect(isDayjsPattern("YYYY-MM-DD")).toBe(true);
+    expect(convertDayjsPattern("YYYY-MM-DD HH:mm")).toContain("yyyy");
   });
 });

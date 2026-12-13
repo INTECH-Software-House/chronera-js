@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   bucketByDay,
+  bucketByWeek,
   bucketByMonth,
   bucketByQuarter,
   bucketByYear,
@@ -12,6 +13,7 @@ import {
   uniqueDates,
 } from "../../../src/operations/time-series.js";
 import { localDate } from "../../../src/core/local-date.js";
+import { calendarDate } from "../../../src/core/calendar-date.js";
 
 const DATES = [
   localDate(2026, 9, 1),
@@ -139,5 +141,24 @@ describe("uniqueDates", () => {
     const d2 = localDate(2026, 9, 1);
     const unique = uniqueDates([d1, d2]);
     expect(unique[0]).toBe(d1);
+  });
+
+  it("covers bucketByWeek, CalendarDate bucketing, all histogram units, and nearestDate error", () => {
+    const wkMap = bucketByWeek(DATES);
+    expect(wkMap.size).toBeGreaterThan(0);
+
+    const buddhistDate = calendarDate({
+      calendar: "buddhist",
+      year: 2569,
+      monthCode: "M09",
+      month: 9,
+      day: 15,
+    });
+    expect(bucketByDay([buddhistDate]).has("2026-09-15")).toBe(true);
+    expect(histogram(DATES, "day")).toHaveLength(6);
+    expect(histogram(DATES, "week").length).toBeGreaterThan(0);
+    expect(histogram(DATES, "quarter")).toHaveLength(3);
+    expect(histogram(DATES, "year")).toHaveLength(2);
+    expect(() => nearestDate([], DATES[0]!)).toThrow(RangeError);
   });
 });

@@ -76,15 +76,11 @@ async function checkPackage() {
 
   // 4. Run publint
   console.log("Running publint...");
-  try {
-    execSync("pnpm publint", { stdio: "inherit" });
-  } catch (err) {
-    console.warn("publint warning/error:", err);
-  }
+  execSync("pnpm publint --strict", { stdio: "inherit" });
 
-  // 5. Run attw
+  // 5. Run attw (Dual ESM + CJS matrix: node16-cjs, node16-esm, bundler)
   console.log("Running Are the Types Wrong (attw)...");
-  execSync("pnpm attw artifacts/chronera.tgz --profile esm-only", {
+  execSync("pnpm attw artifacts/chronera.tgz --profile node16", {
     stdio: "inherit",
   });
 

@@ -1,6 +1,6 @@
 {
   "name": "@intech-software/chronera",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "A universal, type-safe date, time, calendar, era, locale, and timezone toolkit for JavaScript and TypeScript.",
   "keywords": [
     "date",
@@ -63,75 +63,179 @@
     }
   ],
   "type": "module",
-  "types": "./dist/index.d.ts",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/cjs/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
     },
     "./calendar": {
-      "types": "./dist/calendar/index.d.ts",
-      "import": "./dist/calendar/index.js"
+      "import": {
+        "types": "./dist/calendar/index.d.ts",
+        "default": "./dist/calendar/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/calendar/index.d.ts",
+        "default": "./dist/cjs/calendar/index.js"
+      }
     },
     "./format": {
-      "types": "./dist/format/index.d.ts",
-      "import": "./dist/format/index.js"
+      "import": {
+        "types": "./dist/format/index.d.ts",
+        "default": "./dist/format/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/format/index.d.ts",
+        "default": "./dist/cjs/format/index.js"
+      }
     },
     "./parse": {
-      "types": "./dist/parse/index.d.ts",
-      "import": "./dist/parse/index.js"
+      "import": {
+        "types": "./dist/parse/index.d.ts",
+        "default": "./dist/parse/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/parse/index.d.ts",
+        "default": "./dist/cjs/parse/index.js"
+      }
     },
     "./holidays": {
-      "types": "./dist/holidays/index.d.ts",
-      "import": "./dist/holidays/index.js"
+      "import": {
+        "types": "./dist/holidays/index.d.ts",
+        "default": "./dist/holidays/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/holidays/index.d.ts",
+        "default": "./dist/cjs/holidays/index.js"
+      }
     },
     "./scheduling": {
-      "types": "./dist/scheduling/index.d.ts",
-      "import": "./dist/scheduling/index.js"
+      "import": {
+        "types": "./dist/scheduling/index.d.ts",
+        "default": "./dist/scheduling/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/scheduling/index.d.ts",
+        "default": "./dist/cjs/scheduling/index.js"
+      }
     },
     "./zod": {
-      "types": "./dist/zod/index.d.ts",
-      "import": "./dist/zod/index.js"
+      "import": {
+        "types": "./dist/zod/index.d.ts",
+        "default": "./dist/zod/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/zod/index.d.ts",
+        "default": "./dist/cjs/zod/index.js"
+      }
     },
     "./valibot": {
-      "types": "./dist/valibot/index.d.ts",
-      "import": "./dist/valibot/index.js"
+      "import": {
+        "types": "./dist/valibot/index.d.ts",
+        "default": "./dist/valibot/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/valibot/index.d.ts",
+        "default": "./dist/cjs/valibot/index.js"
+      }
     },
     "./compat": {
-      "types": "./dist/compat/index.d.ts",
-      "import": "./dist/compat/index.js"
+      "import": {
+        "types": "./dist/compat/index.d.ts",
+        "default": "./dist/compat/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/compat/index.d.ts",
+        "default": "./dist/cjs/compat/index.js"
+      }
     },
     "./testing": {
-      "types": "./dist/testing/index.d.ts",
-      "import": "./dist/testing/index.js"
+      "import": {
+        "types": "./dist/testing/index.d.ts",
+        "default": "./dist/testing/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/testing/index.d.ts",
+        "default": "./dist/cjs/testing/index.js"
+      }
     },
     "./standard": {
-      "types": "./dist/standard/index.d.ts",
-      "import": "./dist/standard/index.js"
+      "import": {
+        "types": "./dist/standard/index.d.ts",
+        "default": "./dist/standard/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/standard/index.d.ts",
+        "default": "./dist/cjs/standard/index.js"
+      }
     },
     "./superjson": {
-      "types": "./dist/superjson/index.d.ts",
-      "import": "./dist/superjson/index.js"
+      "import": {
+        "types": "./dist/superjson/index.d.ts",
+        "default": "./dist/superjson/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/superjson/index.d.ts",
+        "default": "./dist/cjs/superjson/index.js"
+      }
     },
     "./drizzle": {
-      "types": "./dist/drizzle/index.d.ts",
-      "import": "./dist/drizzle/index.js"
+      "import": {
+        "types": "./dist/drizzle/index.d.ts",
+        "default": "./dist/drizzle/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/drizzle/index.d.ts",
+        "default": "./dist/cjs/drizzle/index.js"
+      }
     },
     "./arktype": {
-      "types": "./dist/arktype/index.d.ts",
-      "import": "./dist/arktype/index.js"
+      "import": {
+        "types": "./dist/arktype/index.d.ts",
+        "default": "./dist/arktype/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/arktype/index.d.ts",
+        "default": "./dist/cjs/arktype/index.js"
+      }
     },
     "./react": {
-      "types": "./dist/react/index.d.ts",
-      "import": "./dist/react/index.js"
+      "import": {
+        "types": "./dist/react/index.d.ts",
+        "default": "./dist/react/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/react/index.d.ts",
+        "default": "./dist/cjs/react/index.js"
+      }
     },
     "./thai": {
-      "types": "./dist/thai/index.d.ts",
-      "import": "./dist/thai/index.js"
+      "import": {
+        "types": "./dist/thai/index.d.ts",
+        "default": "./dist/thai/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/thai/index.d.ts",
+        "default": "./dist/cjs/thai/index.js"
+      }
     },
     "./temporal": {
-      "types": "./dist/temporal/index.d.ts",
-      "import": "./dist/temporal/index.js"
+      "import": {
+        "types": "./dist/temporal/index.d.ts",
+        "default": "./dist/temporal/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/temporal/index.d.ts",
+        "default": "./dist/cjs/temporal/index.js"
+      }
     }
   },
   "files": [
@@ -173,8 +277,9 @@
     "node": ">=22.14.0"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "node scripts/build-package.mjs",
     "clean": "node scripts/clean.mjs",
+    "docs:sync": "pnpm build && node scripts/sync-docs.mjs",
     "check": "pnpm build && pnpm format:check && pnpm lint && pnpm check:architecture && pnpm typecheck && pnpm test && pnpm size-limit && pnpm pack:check",
     "check:architecture": "node --import tsx scripts/check-architecture.ts",
     "format": "prettier --write .",

@@ -142,6 +142,13 @@ describe("Thai Banking & FinTech Interest Engine", () => {
       expect(oct25.scheduledDate).toEqual(localDate(2026, 10, 25));
       expect(oct25.actualPayday).toEqual(localDate(2026, 10, 22));
       expect(oct25.daysShifted).toBe(-3);
+
+      // EOM string credit term & validation guards
+      const eom = thai.paymentDueDate("2026-04-10", "EOM");
+      expect(eom.rawDueDate).toEqual(localDate(2026, 4, 30));
+      expect(() => getThaiPayday(2026, 13)).toThrow();
+      expect(() => getThaiPayday(2026, 5, { payDay: 32 })).toThrow();
+      expect(() => getThaiPayday(2026, 5, { payDay: 0 })).toThrow();
     });
   });
 });
