@@ -638,3 +638,44 @@ export type {
   JsonSchemaOptions,
   ChroneraJsonSchemaType,
 } from "./operations/json-schema.js";
+
+// v0.3.4 — Everyday DX: Booking Availability, Billing & Proration, Flexible Parser, Human Clock
+export {
+  formatDurationClock,
+  type DurationClockOptions,
+} from "./format/format-duration-clock.js";
+
+export {
+  parseFlexibleDate,
+  safeParseFlexibleDate,
+  parseUnixTimestampAuto,
+  fromExcelSerialDate,
+  type FlexibleParseOptions,
+  type FlexibleParseResult,
+  type UnixTimestampAutoResult,
+  type UnixTimestampUnit,
+} from "./parse/parse-flexible.js";
+
+export {
+  getAvailableSlots,
+  mergeBusyIntervals,
+  type SlotDateTimeInput,
+  type BusyIntervalInput,
+  type MergedBusyInterval,
+  type AvailableSlotsOptions,
+  type AvailableSlot,
+} from "./operations/booking-slots.js";
+
+export {
+  nextBillingDate,
+  getBillingCycleWindow,
+  calculateSubscriptionProration,
+  getQuotaResetWindow,
+  type BillingInterval,
+  type BillingCycleOptions,
+  type BillingCycleWindow,
+  type ProrationOptions,
+  type SubscriptionProrationResult,
+  type QuotaResetOptions,
+  type QuotaResetWindowResult,
+} from "./operations/billing-cycles.js";

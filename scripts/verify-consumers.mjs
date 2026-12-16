@@ -48,9 +48,13 @@ import {
   formatGermanDinStandardPreset,
   formatUsLongPreset,
 } from "@intech-software/chronera/format";
-import { safeParseLocalDate } from "@intech-software/chronera/parse";
+import { safeParseLocalDate, parseFlexibleDate } from "@intech-software/chronera/parse";
 import { thai } from "@intech-software/chronera/thai";
 import { temporal } from "@intech-software/chronera/temporal";
+import { nano, addDays as nanoAddDays, formatDurationClock } from "@intech-software/chronera/nano";
+import { buildTemporalContext, getChroneraAiTools } from "@intech-software/chronera/ai";
+import { toPrismaDate, fromPrismaDate } from "@intech-software/chronera/prisma";
+import { getAvailableSlots, nextBillingDate } from "@intech-software/chronera/scheduling";
 
 const fy = thai.fiscalYear("2026-10-15");
 if (fy.fiscalYearBE !== 2570 || fy.quarter !== 1) {
@@ -113,6 +117,41 @@ if (!parsed.success || parsed.value.year !== 2026) {
   throw new Error("Unexpected parse result");
 }
 
+const flexBe = parseFlexibleDate("29 ต.ค. 2569");
+if (flexBe.kind !== "local-date" || flexBe.value.year !== 2026 || flexBe.value.month !== 10 || flexBe.value.day !== 29) {
+  throw new Error("Unexpected flexible parse result: " + JSON.stringify(flexBe));
+}
+
+const nDate = nano("2026-01-31");
+if (
+  nDate.toString() !== "2026-01-31" ||
+  nDate.addDays(1).toString() !== "2026-02-01" ||
+  nanoAddDays(nDate.toLocalDate(), 1).month !== 2
+) {
+  throw new Error("Unexpected nano result");
+}
+if (formatDurationClock(3_665_000) !== "01:01:05") {
+  throw new Error("Unexpected duration clock formatting");
+}
+
+const aiCtx = buildTemporalContext({ now: "2026-10-29T09:00:00+07:00" });
+if (aiCtx.buddhistYearBE !== 2569 || getChroneraAiTools().length !== 4) {
+  throw new Error("Unexpected AI context");
+}
+
+const pDate = toPrismaDate("2026-10-29");
+if (fromPrismaDate(pDate).day !== 29) {
+  throw new Error("Unexpected Prisma date roundtrip");
+}
+
+if (nextBillingDate("2026-01-31", 1, "monthly").day !== 28) {
+  throw new Error("Unexpected billing cycle anchor");
+}
+const slots = getAvailableSlots({ start: "2026-06-15", end: "2026-06-15", durationMinutes: 60, schedule: { timeZone: "UTC" }, now: "2026-06-15" });
+if (slots.length === 0) {
+  throw new Error("Expected open slots");
+}
+
 console.log("Consumer verification test passed successfully!");
 `;
 
@@ -126,15 +165,27 @@ const hol = require("@intech-software/chronera/holidays");
 const sch = require("@intech-software/chronera/scheduling");
 const thaiMod = require("@intech-software/chronera/thai");
 const tempMod = require("@intech-software/chronera/temporal");
+const nanoMod = require("@intech-software/chronera/nano");
+const aiMod = require("@intech-software/chronera/ai");
+const prismaMod = require("@intech-software/chronera/prisma");
 
 assert.strictEqual(typeof root.chronera, "function");
 assert.strictEqual(typeof root.localDate, "function");
 assert.strictEqual(typeof root.isPublicHoliday, "function");
+assert.strictEqual(typeof root.parseFlexibleDate, "function");
+assert.strictEqual(typeof root.getAvailableSlots, "function");
+assert.strictEqual(typeof root.nextBillingDate, "function");
 assert.strictEqual(typeof cal.convertCalendarDate, "function");
 assert.strictEqual(typeof fmt.formatDate, "function");
+assert.strictEqual(typeof fmt.formatDurationClock, "function");
 assert.strictEqual(typeof prs.safeParseLocalDate, "function");
+assert.strictEqual(typeof prs.parseFlexibleDate, "function");
 assert.strictEqual(typeof hol.getHolidayCalendar, "function");
 assert.strictEqual(typeof sch.parseCron, "function");
+assert.strictEqual(typeof sch.calculateSubscriptionProration, "function");
+assert.strictEqual(nanoMod.nano("2026-10-29").addDays(1).toString(), "2026-10-30");
+assert.strictEqual(aiMod.getChroneraAiTools().length, 4);
+assert.strictEqual(prismaMod.fromPrismaDate(prismaMod.toPrismaDate("2026-10-29")).day, 29);
 
 const fy = thaiMod.thai.fiscalYear("2026-10-15");
 assert.strictEqual(fy.fiscalYearBE, 2570);

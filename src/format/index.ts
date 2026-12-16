@@ -6,6 +6,10 @@ export { formatWithPattern } from "./format-pattern.js";
 export { formatRelative } from "./format-relative.js";
 export { formatRfc2822 } from "./rfc2822.js";
 export {
+  formatDurationClock,
+  type DurationClockOptions,
+} from "./format-duration-clock.js";
+export {
   formatJapaneseOfficialPreset,
   formatJapaneseOfficialWithWeekdayPreset,
 } from "./presets/japanese-official.js";

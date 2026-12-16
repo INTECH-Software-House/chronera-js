@@ -5,6 +5,7 @@ import {
   useCalendarGrid,
   useCountdown,
   useBusinessHours,
+  useElapsedTime,
 } from "../../../src/react/index.js";
 import { chronera } from "../../../src/chronera.js";
 import React from "react";
@@ -17,6 +18,7 @@ describe("React Reactive Hooks", () => {
     expect(typeof useCalendarGrid).toBe("function");
     expect(typeof useCountdown).toBe("function");
     expect(typeof useBusinessHours).toBe("function");
+    expect(typeof useElapsedTime).toBe("function");
   });
 
   it("useCalendarGrid creates memoized grid structure", () => {
@@ -79,5 +81,39 @@ describe("React Reactive Hooks", () => {
     expect(countdownRemaining).toBeGreaterThan(0);
     expect(businessStatus).not.toBeNull();
     expect(typeof businessStatus!.isOpen).toBe("boolean");
+  });
+
+  it("useElapsedTime formats live elapsed stopwatch & uptime cleanly during SSR", () => {
+    let clockResult: ReturnType<typeof useElapsedTime> | null = null;
+    let compactResult: ReturnType<typeof useElapsedTime> | null = null;
+    let instantResult: ReturnType<typeof useElapsedTime> | null = null;
+    let dateResult: ReturnType<typeof useElapsedTime> | null = null;
+
+    const startMs = Date.now() - 3_665_000;
+    const startDate = new Date(startMs);
+    const startChronera = chronera(startMs);
+    const startIso = startDate.toISOString();
+
+    function TestElapsed() {
+      clockResult = useElapsedTime(startMs, {
+        format: "clock",
+        enabled: false,
+      });
+      compactResult = useElapsedTime(startChronera, {
+        format: "compact",
+        locale: "th",
+      });
+      instantResult = useElapsedTime(startChronera.toInstant());
+      dateResult = useElapsedTime(startDate);
+      useElapsedTime(startIso);
+      return React.createElement("span", null, clockResult.formatted);
+    }
+
+    const html = renderToString(React.createElement(TestElapsed));
+    expect(html).toContain(":");
+    expect(clockResult!.elapsedMs).toBeGreaterThanOrEqual(3_660_000);
+    expect(compactResult!.formatted).toContain("ชม.");
+    expect(instantResult!.elapsedMs).toBeGreaterThanOrEqual(3_660_000);
+    expect(dateResult!.elapsedMs).toBeGreaterThanOrEqual(3_660_000);
   });
 });

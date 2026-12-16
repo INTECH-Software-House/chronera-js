@@ -1,0 +1,436 @@
+import { instantFromEpochMilliseconds } from "../core/instant.js";
+import { localDate } from "../core/local-date.js";
+import { getIsoDayOfWeek } from "../core/iso-week.js";
+import { ChroneraError } from "../errors/errors.js";
+import { parseFlexibleDate } from "../parse/parse-flexible.js";
+import { getNowDate } from "../runtime/clock.js";
+import {
+  projectInstantToZonedFields,
+  validateTimeZone,
+} from "../runtime/timezone.js";
+import {
+  addBusinessDays,
+  isBankBusinessDay,
+  isBusinessDay,
+} from "../operations/business-days.js";
+import { addDays, getAbsoluteDay } from "../operations/convenience.js";
+import { getAvailableSlots } from "../operations/booking-slots.js";
+import {
+  getPublicHolidays,
+  isBankHoliday,
+  isPublicHoliday,
+} from "../operations/holidays.js";
+import { getThaiPayday } from "../operations/thai-banking.js";
+import {
+  getTaxFilingDeadline,
+  getThaiFiscalYear,
+  type ThaiTaxForm,
+} from "../operations/thai-fiscal.js";
+import { getThaiSsoWageCeiling } from "../operations/thai-sso.js";
+
+import type { HolidayTarget } from "../holidays/types.js";
+import type { Instant, LocalDate, TimeZoneId } from "../public-types.js";
+
+const WEEKDAY_EN = [
+  "",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+] as const;
+
+const WEEKDAY_TH = [
+  "",
+  "จันทร์",
+  "อังคาร",
+  "พุธ",
+  "พฤหัสบดี",
+  "ศุกร์",
+  "เสาร์",
+  "อาทิตย์",
+] as const;
+
+const pad2 = (n: number): string => String(n).padStart(2, "0");
+
+function formatLocalIso(ld: LocalDate): string {
+  return `${String(ld.year).padStart(4, "0")}-${pad2(ld.month)}-${pad2(ld.day)}`;
+}
+
+export interface TemporalContextOptions {
+  /** Reference instant/date. Defaults to active Chronera clock (`getNowDate()`). */
+  readonly now?: Instant | Date | string | number;
+  /** Target user/agent IANA timezone. Defaults to `"Asia/Bangkok"`. */
+  readonly timeZone?: TimeZoneId;
+  /** Primary holiday calendar code. Defaults to `"TH"`. */
+  readonly country?: HolidayTarget;
+  /** Number of days ahead to include upcoming holidays. Defaults to `30`. */
+  readonly horizonDays?: number;
+  /** Language of `promptText` (`"en"` | `"th"`). Defaults to `"en"`. */
+  readonly locale?: "en" | "th";
+}
+
+export interface UpcomingHolidaySummary {
+  readonly date: string;
+  readonly name: string;
+  readonly isObserved: boolean;
+}
+
+export interface TemporalContextResult {
+  readonly isoDate: string;
+  readonly isoTimestamp: string;
+  readonly localTime: string;
+  readonly buddhistYearBE: number;
+  readonly weekday: string;
+  readonly timeZone: TimeZoneId;
+  readonly isWeekend: boolean;
+  readonly isCivilHoliday: boolean;
+  readonly isCivilBusinessDay: boolean;
+  readonly isBankHoliday: boolean;
+  readonly isBankBusinessDay: boolean;
+  readonly nextBusinessDay: string;
+  readonly thaiFiscalYearBE: number;
+  readonly thaiFiscalQuarter: 1 | 2 | 3 | 4;
+  readonly upcomingHolidays: readonly UpcomingHolidaySummary[];
+  readonly promptText: string;
+}
+
+/**
+ * Generates a compact, hallucination-proof temporal & holiday grounding block
+ * ready to inject into OpenAI, Gemini, Anthropic, or MCP AI agent system prompts.
+ */
+export function buildTemporalContext(
+  options: Readonly<TemporalContextOptions> = {},
+): TemporalContextResult {
+  const timeZone = options.timeZone ?? "Asia/Bangkok";
+  validateTimeZone(timeZone);
+  const country = options.country ?? "TH";
+  const horizonDays = Math.max(0, Math.min(options.horizonDays ?? 30, 365));
+  const isThai = options.locale === "th";
+
+  let nowMs: number;
+  if (options.now === undefined) {
+    nowMs = getNowDate().getTime();
+  } else if (typeof options.now === "number") {
+    nowMs = options.now;
+  } else if (options.now instanceof Date) {
+    nowMs = options.now.getTime();
+  } else if (typeof options.now === "string") {
+    nowMs = Date.parse(options.now);
+  } else {
+    nowMs = options.now.epochMilliseconds;
+  }
+
+  if (!Number.isFinite(nowMs)) {
+    throw new ChroneraError("CHRONERA_INVALID_INSTANT", "Invalid now value.");
+  }
+
+  const inst = instantFromEpochMilliseconds(nowMs);
+  const z = projectInstantToZonedFields(inst, timeZone);
+  const ld = localDate(z.year, z.month, z.day);
+  const abs = getAbsoluteDay(ld);
+  const dow = getIsoDayOfWeek(abs);
+  const weekday = isThai ? WEEKDAY_TH[dow]! : WEEKDAY_EN[dow]!;
+  const isoDate = formatLocalIso(ld);
+  const localTimeStr = `${pad2(z.hour)}:${pad2(z.minute)}:${pad2(z.second)}`;
+
+  const isWknd = dow === 6 || dow === 7;
+  const isCivHol = isPublicHoliday(ld, country);
+  const isCivBiz = isBusinessDay(ld, { holidays: country });
+  const isBotHol = isBankHoliday(ld, "TH");
+  const isBotBiz = isBankBusinessDay(ld, "TH");
+  const nextBiz = formatLocalIso(addBusinessDays(ld, 1, { holidays: country }));
+
+  const fy = getThaiFiscalYear(ld);
+  const endHorizon = addDays(ld, horizonDays);
+  const endAbs = getAbsoluteDay(endHorizon);
+
+  const years =
+    endHorizon.year > ld.year ? [ld.year, endHorizon.year] : [ld.year];
+  const upcomingHolidays: UpcomingHolidaySummary[] = [];
+  for (const yr of years) {
+    for (const h of getPublicHolidays(yr, country)) {
+      const hAbs = getAbsoluteDay(h.date);
+      if (hAbs >= abs && hAbs <= endAbs) {
+        upcomingHolidays.push({
+          date: formatLocalIso(h.date),
+          name: isThai ? h.name : h.nameEn || h.name,
+          isObserved: h.isObserved,
+        });
+      }
+    }
+  }
+
+  const holidayLine =
+    upcomingHolidays.length > 0
+      ? upcomingHolidays.map((h) => `${h.date} (${h.name})`).join(", ")
+      : isThai
+        ? "ไม่มี"
+        : "None";
+
+  const promptText = isThai
+    ? [
+        `[บริบทวันเวลาปัจจุบัน (${timeZone})]`,
+        `วันนี้: วัน${weekday}ที่ ${isoDate} (พ.ศ. ${z.year + 543}) เวลา ${localTimeStr}`,
+        `สถานะวันทำการ (${String(country)}): ${isCivBiz ? "วันทำการราชการ" : "วันหยุด/เสาร์-อาทิตย์"}, ธนาคาร (TH-BOT): ${isBotBiz ? "เปิดทำการ" : "วันหยุดธนาคาร"}`,
+        `วันทำการถัดไป: ${nextBiz} | ปีงบประมาณไทย: ${fy.fiscalYearBE} (ไตรมาส ${fy.quarter})`,
+        `วันหยุดในช่วง ${horizonDays} วันข้างหน้า: ${holidayLine}`,
+      ].join("\n")
+    : [
+        `[Temporal Context (${timeZone})]`,
+        `Today: ${weekday}, ${isoDate} (${z.year + 543} B.E.) | Local Time: ${localTimeStr}`,
+        `Business Day (${String(country)}): ${isCivBiz ? "OPEN" : "CLOSED"} | Bank Settlement (TH-BOT): ${isBotBiz ? "OPEN" : "CLOSED"}`,
+        `Next Business Day: ${nextBiz} | Thai Fiscal Year: ${fy.fiscalYearBE} Q${fy.quarter}`,
+        `Upcoming Holidays (${horizonDays}d): ${holidayLine}`,
+      ].join("\n");
+
+  return {
+    isoDate,
+    isoTimestamp: new Date(nowMs).toISOString(),
+    localTime: localTimeStr,
+    buddhistYearBE: z.year + 543,
+    weekday,
+    timeZone,
+    isWeekend: isWknd,
+    isCivilHoliday: isCivHol,
+    isCivilBusinessDay: isCivBiz,
+    isBankHoliday: isBotHol,
+    isBankBusinessDay: isBotBiz,
+    nextBusinessDay: nextBiz,
+    thaiFiscalYearBE: fy.fiscalYearBE,
+    thaiFiscalQuarter: fy.quarter,
+    upcomingHolidays,
+    promptText,
+  };
+}
+
+export interface ChroneraAiToolDeclaration {
+  readonly type: "function";
+  readonly function: {
+    readonly name: string;
+    readonly description: string;
+    readonly parameters: Record<string, unknown>;
+  };
+}
+
+export interface ChroneraAiToolsOptions {
+  readonly includeThaiTools?: boolean;
+}
+
+/**
+ * Returns OpenAI / Gemini / Anthropic JSON-Schema tool definitions for deterministic date operations.
+ */
+export function getChroneraAiTools(
+  options: Readonly<ChroneraAiToolsOptions> = {},
+): ChroneraAiToolDeclaration[] {
+  const tools: ChroneraAiToolDeclaration[] = [
+    {
+      type: "function",
+      function: {
+        name: "chronera_parse_date",
+        description:
+          "Strictly parse messy date strings (ISO, DD/MM/YYYY, Thai Buddhist 2569 BE dates like '29 ต.ค. 2569', or Unix timestamps) without calendar rollover bugs.",
+        parameters: {
+          type: "object",
+          properties: {
+            input: {
+              type: "string",
+              description: "Date string or numeric epoch value to parse.",
+            },
+            dayFirst: {
+              type: "boolean",
+              description: "Parse DD/MM/YYYY before MM/DD/YYYY (default true).",
+            },
+          },
+          required: ["input"],
+        },
+      },
+    },
+    {
+      type: "function",
+      function: {
+        name: "chronera_business_day",
+        description:
+          "Check if a date is a statutory/banking business day in a given country (e.g. TH, TH-BOT, US, JP) and optionally add N business days.",
+        parameters: {
+          type: "object",
+          properties: {
+            date: { type: "string", description: "Date in YYYY-MM-DD." },
+            country: {
+              type: "string",
+              description: "Holiday target (e.g. 'TH', 'TH-BOT', 'US').",
+            },
+            addDays: {
+              type: "integer",
+              description: "Optional signed count of business days to shift.",
+            },
+          },
+          required: ["date"],
+        },
+      },
+    },
+    {
+      type: "function",
+      function: {
+        name: "chronera_find_available_slots",
+        description:
+          "Find open bookable meeting or appointment slots given a date range, working hours, holidays, and busy events.",
+        parameters: {
+          type: "object",
+          properties: {
+            start: { type: "string", description: "Range start YYYY-MM-DD." },
+            end: { type: "string", description: "Range end YYYY-MM-DD." },
+            durationMinutes: {
+              type: "integer",
+              description: "Slot length in mins.",
+            },
+            timeZone: {
+              type: "string",
+              description: "IANA time zone (e.g. Asia/Bangkok).",
+            },
+            country: { type: "string", description: "Holiday country code." },
+          },
+          required: ["start", "end", "durationMinutes"],
+        },
+      },
+    },
+  ];
+
+  if (options.includeThaiTools ?? true) {
+    tools.push({
+      type: "function",
+      function: {
+        name: "chronera_thai_compliance",
+        description:
+          "Calculate Thai statutory dates: corporate payday, Revenue tax deadlines (PND1/PND3/PND53/PP30/PND91), fiscal year, or SSO wage ceiling.",
+        parameters: {
+          type: "object",
+          properties: {
+            operation: {
+              type: "string",
+              enum: ["fiscal_year", "payday", "tax_deadline", "sso_ceiling"],
+            },
+            date: { type: "string", description: "Optional YYYY-MM-DD input." },
+            year: { type: "integer", description: "CE or BE year." },
+            month: { type: "integer", description: "Month/period 1-12." },
+            taxForm: {
+              type: "string",
+              enum: [
+                "PND1",
+                "PND3",
+                "PND53",
+                "PP30",
+                "PND50",
+                "PND51",
+                "PND90",
+                "PND91",
+              ],
+            },
+            eFiling: { type: "boolean" },
+          },
+          required: ["operation"],
+        },
+      },
+    });
+  }
+
+  return tools;
+}
+
+/**
+ * Executes a declared Chronera AI tool call deterministically and returns a plain JSON-serializable result.
+ */
+export function executeChroneraToolCall(
+  toolName: string,
+  args: Record<string, unknown>,
+): unknown {
+  switch (toolName) {
+    case "chronera_parse_date": {
+      const input = args["input"];
+      const dayFirst =
+        typeof args["dayFirst"] === "boolean" ? args["dayFirst"] : true;
+      return parseFlexibleDate(input as string | number, { dayFirst });
+    }
+    case "chronera_business_day": {
+      const dateStr = String(args["date"] ?? "");
+      const parsed = parseFlexibleDate(dateStr);
+      if (parsed.kind !== "local-date") {
+        throw new ChroneraError(
+          "CHRONERA_INVALID_DATE",
+          "chronera_business_day requires a calendar date (YYYY-MM-DD).",
+        );
+      }
+      const country = String(args["country"] ?? "TH");
+      const ld = parsed.value as LocalDate;
+      const isBot =
+        country.toUpperCase() === "TH-BOT" ||
+        country.toUpperCase() === "TH-BANK";
+      const isBiz = isBot
+        ? isBankBusinessDay(ld, "TH")
+        : isBusinessDay(ld, { holidays: country });
+      const shift =
+        typeof args["addDays"] === "number" ? Math.trunc(args["addDays"]) : 0;
+      const shiftedDate =
+        shift !== 0
+          ? addBusinessDays(ld, shift, {
+              holidays: isBot ? "TH-BOT" : country,
+            })
+          : ld;
+      return {
+        date: formatLocalIso(ld),
+        country,
+        isBusinessDay: isBiz,
+        shiftedDate: formatLocalIso(shiftedDate),
+      };
+    }
+    case "chronera_find_available_slots": {
+      const start = String(args["start"] ?? "");
+      const end = String(args["end"] ?? "");
+      const durationMinutes = Number(args["durationMinutes"] ?? 30);
+      const timeZone =
+        typeof args["timeZone"] === "string" ? args["timeZone"] : "UTC";
+      const country =
+        typeof args["country"] === "string" ? args["country"] : undefined;
+      return getAvailableSlots({
+        start,
+        end,
+        durationMinutes,
+        schedule: {
+          timeZone,
+          ...(country ? { country } : {}),
+        },
+        now: start,
+      });
+    }
+    case "chronera_thai_compliance": {
+      const op = String(args["operation"] ?? "fiscal_year");
+      const year = typeof args["year"] === "number" ? args["year"] : 2026;
+      const month = typeof args["month"] === "number" ? args["month"] : 1;
+      if (op === "fiscal_year") {
+        return getThaiFiscalYear(String(args["date"] ?? "2026-10-15"));
+      }
+      if (op === "payday") {
+        return getThaiPayday(year, month);
+      }
+      if (op === "tax_deadline") {
+        const form = (args["taxForm"] ?? "PND53") as ThaiTaxForm;
+        const eFiling = Boolean(args["eFiling"] ?? true);
+        return getTaxFilingDeadline(form, year, month, { eFiling });
+      }
+      if (op === "sso_ceiling") {
+        return getThaiSsoWageCeiling(year);
+      }
+      throw new ChroneraError(
+        "CHRONERA_UNSUPPORTED_OPERATION",
+        `Unknown chronera_thai_compliance operation: "${op}".`,
+      );
+    }
+    default:
+      throw new ChroneraError(
+        "CHRONERA_UNSUPPORTED_OPERATION",
+        `Unknown Chronera AI tool: "${toolName}".`,
+      );
+  }
+}

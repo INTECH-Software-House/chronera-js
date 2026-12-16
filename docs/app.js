@@ -9,6 +9,7 @@ import {
   getPublicHolidays,
   isBankBusinessDay,
   isBusinessDay,
+  safeParseFlexibleDate,
   safeParseLocalDate,
   toJulianDayNumber,
   toModifiedJulianDay,
@@ -21,7 +22,7 @@ const $ = (id) => document.getElementById(id);
 const I18N = {
   en: {
     eyebrow:
-      "LIVE RUNTIME SPECIFICATION · ZERO RUNTIME DEPENDENCIES · 17 TREE-SHAKABLE SUBPATHS",
+      "LIVE RUNTIME SPECIFICATION · ZERO RUNTIME DEPENDENCIES · 20 TREE-SHAKABLE SUBPATHS",
     heroTitle:
       "Precision Horology for Enterprise Dates, Multi-Calendars & Thai Compliance.",
     heroSub:
@@ -33,7 +34,7 @@ const I18N = {
   },
   th: {
     eyebrow:
-      "รันไทม์จริงในเบราว์เซอร์ · 0 DEPENDENCIES · 17 TREE-SHAKABLE SUBPATHS",
+      "รันไทม์จริงในเบราว์เซอร์ · 0 DEPENDENCIES · 20 TREE-SHAKABLE SUBPATHS",
     heroTitle:
       "เครื่องมือวันเวลาองค์กร ปฏิทินพหุวัฒนธรรม และกฎระเบียบไทย ที่แม่นยำระดับนาฬิกาสวิส",
     heroSub:
@@ -46,7 +47,51 @@ const I18N = {
 };
 
 const RECIPES = {
-  nestjs: `// NestJS / CommonJS / Jest (Native Dual CJS Support in v0.3.3)
+  nano: `// @intech-software/chronera/nano (~2.8 kB Brotli) + Booking & Billing
+import { nano, formatDurationClock } from "@intech-software/chronera/nano";
+import { getAvailableSlots, calculateSubscriptionProration } from "@intech-software/chronera";
+
+// Ultra-light immutable chain for everyday date math & timer displays
+const due = nano("2026-01-31").addMonths(1); // "2026-02-28"
+const elapsed = formatDurationClock(3_665_000); // "01:01:05"
+
+// SaaS Proration with sticky end-of-month anchor (Jan 31 -> Feb 28)
+const invoice = calculateSubscriptionProration({
+  cycleStart: "2026-01-31T00:00:00Z",
+  cycleEnd: "2026-02-28T00:00:00Z",
+  changeAt: "2026-02-14T00:00:00Z",
+  oldPrice: 29,
+  newPrice: 99,
+});
+
+// Holiday-aware clinic/meeting booking slots
+const slots = getAvailableSlots({
+  start: "2026-10-23", end: "2026-10-26", durationMinutes: 60,
+  schedule: { timeZone: "Asia/Bangkok", country: "TH" },
+});`,
+  ai: `// @intech-software/chronera/ai — Hallucination-Proof LLM Grounding
+import {
+  buildTemporalContext,
+  getChroneraAiTools,
+  executeChroneraToolCall,
+} from "@intech-software/chronera/ai";
+
+// Inject live timezone + Thai Fiscal BE + upcoming holidays into system prompt
+const ctx = buildTemporalContext({ timeZone: "Asia/Bangkok", country: "TH" });
+const tools = getChroneraAiTools(); // 4 JSON Schema tools (OpenAI/Gemini/Anthropic)
+
+const result = executeChroneraToolCall("chronera_parse_date", {
+  input: "29 ต.ค. 2569",
+}); // -> { kind: "local-date", detectedFormat: "thai-named-month", value: 2026-10-29 }`,
+  prisma: `// @intech-software/chronera/prisma + Drizzle Zero-Drift ORM
+import { createChroneraPrismaExtension, toPrismaDate } from "@intech-software/chronera/prisma";
+import { createChroneraDateColumn } from "@intech-software/chronera/drizzle";
+
+const ext = createChroneraPrismaExtension();
+// const prisma = new PrismaClient().$extends(ext);
+// Guaranteed UTC-midnight Date without +07:00 off-by-1-day DB corruption
+const dbDate = toPrismaDate("2026-10-29");`,
+  nestjs: `// NestJS / CommonJS / Jest (Native Dual CJS Support in v0.3.4)
 const { Injectable } = require("@nestjs/common");
 const { chronera } = require("@intech-software/chronera");
 const { thai } = require("@intech-software/chronera/thai");
@@ -518,26 +563,77 @@ function updateEnterpriseTab() {
 }
 
 /* ---------------- Tab 04: Recipes & Live Validator ---------------- */
-let activeRecipeKey = "nestjs";
+let activeRecipeKey = "nano";
 
 function updateRecipeTab() {
-  $("recipeCodeBlock").textContent = RECIPES[activeRecipeKey] || RECIPES.nestjs;
+  $("recipeCodeBlock").textContent = RECIPES[activeRecipeKey] || RECIPES.nano;
   const raw = $("liveParseInput").value;
-  const res = safeParseLocalDate(raw);
-  if (res.success) {
-    const ld = res.value;
+  const strictRes = safeParseLocalDate(raw);
+  const flexRes = safeParseFlexibleDate(raw);
+
+  if (strictRes.success) {
+    const ld = strictRes.value;
     const isCivBiz = isBusinessDay(ld, { holidays: "TH" });
     const isBotBiz = isBankBusinessDay(ld, "TH-BOT");
     renderKvGrid($("liveParseGrid"), [
-      ["PARSE RESULT", `VALID (${isoDateStr(ld)})`, "badge-pass"],
+      ["STRICT ISO PARSER", `VALID (${isoDateStr(ld)})`, "badge-pass"],
+      [
+        "RESCUE PARSER (v0.3.4)",
+        flexRes.success ? flexRes.value.detectedFormat : "N/A",
+        "badge-pass",
+      ],
       ["CIVIL BUSINESS DAY (TH)", isCivBiz ? "OPEN" : "HOLIDAY / WEEKEND"],
       ["BANK SETTLEMENT (TH-BOT)", isBotBiz ? "OPEN" : "BANK CLOSED"],
-      ["THAI B.E. YEAR", `${ld.year + 543}`],
     ]);
+  } else if (flexRes.success) {
+    const fx = flexRes.value;
+    if (fx.kind === "local-date") {
+      const ld = fx.value;
+      const isCivBiz = isBusinessDay(ld, { holidays: "TH" });
+      const isBotBiz = isBankBusinessDay(ld, "TH-BOT");
+      renderKvGrid($("liveParseGrid"), [
+        [
+          "STRICT ISO PARSER",
+          `REJECTED (${strictRes.error.code})`,
+          "badge-accent",
+        ],
+        [
+          "RESCUE PARSER (v0.3.4)",
+          `RESCUED -> ${isoDateStr(ld)} (${fx.detectedFormat})`,
+          "badge-pass",
+        ],
+        ["CIVIL BUSINESS DAY (TH)", isCivBiz ? "OPEN" : "HOLIDAY / WEEKEND"],
+        ["BANK SETTLEMENT (TH-BOT)", isBotBiz ? "OPEN" : "BANK CLOSED"],
+      ]);
+    } else {
+      renderKvGrid($("liveParseGrid"), [
+        [
+          "STRICT ISO PARSER",
+          `REJECTED (${strictRes.error.code})`,
+          "badge-accent",
+        ],
+        [
+          "RESCUE PARSER (v0.3.4)",
+          `INSTANT -> ${new Date(fx.value.epochMilliseconds).toISOString()} (${fx.detectedFormat})`,
+          "badge-pass",
+        ],
+        ["EPOCH MILLISECONDS", `${fx.value.epochMilliseconds}`],
+        ["FORMAT", fx.detectedFormat],
+      ]);
+    }
   } else {
     renderKvGrid($("liveParseGrid"), [
-      ["PARSE RESULT", `REJECTED (${res.error.code})`, "badge-accent"],
-      ["REASON", res.error.message],
+      [
+        "STRICT ISO PARSER",
+        `REJECTED (${strictRes.error.code})`,
+        "badge-accent",
+      ],
+      [
+        "RESCUE PARSER (v0.3.4)",
+        `REJECTED (${flexRes.error.code})`,
+        "badge-accent",
+      ],
+      ["REASON", flexRes.error.message],
     ]);
   }
 }

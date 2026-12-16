@@ -95,3 +95,33 @@ export type {
   TimeBucketOptions,
   TimeBucketResult,
 } from "../operations/time-buckets.js";
+
+export {
+  getAvailableSlots,
+  mergeBusyIntervals,
+} from "../operations/booking-slots.js";
+
+export type {
+  SlotDateTimeInput,
+  BusyIntervalInput,
+  MergedBusyInterval,
+  AvailableSlotsOptions,
+  AvailableSlot,
+} from "../operations/booking-slots.js";
+
+export {
+  nextBillingDate,
+  getBillingCycleWindow,
+  calculateSubscriptionProration,
+  getQuotaResetWindow,
+} from "../operations/billing-cycles.js";
+
+export type {
+  BillingInterval,
+  BillingCycleOptions,
+  BillingCycleWindow,
+  ProrationOptions,
+  SubscriptionProrationResult,
+  QuotaResetOptions,
+  QuotaResetWindowResult,
+} from "../operations/billing-cycles.js";

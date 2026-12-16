@@ -8,6 +8,10 @@ import {
 } from "../operations/calendar-grid.js";
 import { isBusinessHour } from "../operations/business-hours.js";
 import {
+  formatDurationClock,
+  type DurationClockOptions,
+} from "../format/format-duration-clock.js";
+import {
   primitiveToInstant,
   resolvePrimitiveInput,
 } from "../operations/resolve-primitive.js";
@@ -281,4 +285,54 @@ export function useBusinessHours(
   }, [intervalMs, schedule]);
 
   return { isOpen };
+}
+
+export interface UseElapsedTimeOptions extends DurationClockOptions {
+  /** Refresh interval in milliseconds. Default: 1000 */
+  readonly intervalMs?: number;
+  /** Whether the stopwatch timer is running. Default: true */
+  readonly enabled?: boolean;
+}
+
+/**
+ * React hook returning a formatted live elapsed time string (`"01:02:05"` or `"3d 4h 12m"`)
+ * since `startTime` using `formatDurationClock`.
+ */
+export function useElapsedTime(
+  startTime: Chronera | Instant | Date | string | number,
+  options: UseElapsedTimeOptions = {},
+): { readonly elapsedMs: number; readonly formatted: string } {
+  const { intervalMs = 1000, enabled = true, ...clockOptions } = options;
+
+  const startMs = useMemo(() => {
+    if (typeof startTime === "number") return startTime;
+    if (typeof startTime === "string") return new Date(startTime).getTime();
+    if (startTime instanceof Date) return startTime.getTime();
+    if ("toInstant" in startTime && typeof startTime.toInstant === "function") {
+      return startTime.toInstant().epochMilliseconds;
+    }
+    return primitiveToInstant(resolvePrimitiveInput(startTime))
+      .epochMilliseconds;
+  }, [startTime]);
+
+  const compute = () => {
+    const elapsedMs = Math.max(0, Date.now() - startMs);
+    return {
+      elapsedMs,
+      formatted: formatDurationClock(elapsedMs, clockOptions),
+    };
+  };
+
+  const [state, setState] = useState(compute);
+
+  useEffect(() => {
+    setState(compute());
+    if (!enabled) return;
+    const timer = setInterval(() => {
+      setState(compute());
+    }, intervalMs);
+    return () => clearInterval(timer);
+  }, [startMs, enabled, intervalMs, clockOptions.format, clockOptions.locale]);
+
+  return state;
 }

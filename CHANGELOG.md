@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.4] - 2026-12-16
+
+### Added
+
+- **Ultra-Lightweight `@intech-software/chronera/nano` Micro-Subpath (`2.81 kB` Brotli, Zero-Weight Core)**:
+  - Introduces `NanoDate` & `nano()` fluent chainable immutable wrapper plus `parseIsoDate`, `safeParseIsoDate`, `addDays`, `subtractDays`, `addMonths`, `addYears`, `diffInDays`, `startOfMonth`, `endOfMonth`, `isBefore`, `isAfter`, `isSameDay`, `isWeekend`, `isGregorianLeapYear`, `daysInGregorianMonth`, and `formatDurationClock` strictly isolated from holiday/multi-calendar/Thai tax trees.
+- **Zero-Boilerplate Booking, SaaS Billing & Rescue Engines (`/scheduling`, `/parse`, root)**:
+  - **Booking & Availability Engine (`src/operations/booking-slots.ts`)**: `getAvailableSlots()` and $O(N \log N)$ `mergeBusyIntervals()` supporting multi-shift schedules, lunch breaks, static/country holiday awareness (`TH`, `TH-BOT`, etc.), lead times, preparation/cleanup buffers, and max slot caps.
+  - **SaaS Billing, Cycle Window, Proration & Quota Reset (`src/operations/billing-cycles.ts`)**: `nextBillingDate()`, `getBillingCycleWindow()`, `calculateSubscriptionProration()`, and timezone-aware `getQuotaResetWindow()` with sticky end-of-month clamping (`Jan 31 -> Feb 28 -> Mar 31`).
+  - **Universal Dirty-Input Rescue Parser (`src/parse/parse-flexible.ts`)**: `parseFlexibleDate()`, `safeParseFlexibleDate()`, `parseUnixTimestampAuto()` (seconds vs milliseconds auto-detection), and `fromExcelSerialDate()` (1900 spreadsheet bug adjustment) handling messy `DD/MM/YYYY`, Thai Buddhist strings (`"29 ต.ค. 2569"`), SQL dates, and epoch inputs while still rejecting calendar rollover (`"2026-02-30"`).
+- **AI Agent Grounding, Prisma Client Adapter & Clock/Elapsed Tools**:
+  - **`@intech-software/chronera/ai` (`src/ai/index.ts`)**: `buildTemporalContext()` for hallucination-proof EN/TH system prompt blocks, `getChroneraAiTools()` OpenAI/Gemini/Anthropic JSON-Schema declarations, and deterministic `executeChroneraToolCall()` runner (`chronera_parse_date`, `chronera_business_day`, `chronera_find_available_slots`, `chronera_thai_compliance`).
+  - **`@intech-software/chronera/prisma` (`src/prisma/index.ts`)**: Zero-drift `@db.Date` UTC-midnight serializers (`toPrismaDate`, `fromPrismaDate`), `DateTime` / `Instant` mappers, cursor SQL formatters (`formatPrismaSqlDate`, `formatPrismaSqlTimestamp`), and `$extends` client helper (`createChroneraPrismaExtension`).
+  - **Clock Formatting & React Stopwatch (`src/format/format-duration-clock.ts`, `src/react/index.ts`)**: `formatDurationClock()` (`clock` / `compact` / `verbose`, EN/TH) across `/format`, `/nano`, & root, plus `useElapsedTime()` live hook for stopwatches and uptime counters.
+
+### Fixed & Verified
+
+- **Clean Architecture 2.0 & 20-Subpath Dual ESM + CJS Gate (`scripts/check-architecture.ts`, `scripts/verify-consumers.mjs`)**:
+  - Updated Clean Architecture AST isolation rules for `/prisma` adapter and `/ai` + `/nano` subpaths across all 20 ESM+CJS package exports and verified zero open Dependabot security alerts.
+
 ## [0.3.3] - 2026-12-13
 
 ### Added

@@ -1,6 +1,6 @@
 {
   "name": "@intech-software/chronera",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "A universal, type-safe date, time, calendar, era, locale, and timezone toolkit for JavaScript and TypeScript.",
   "keywords": [
     "date",
@@ -236,6 +236,36 @@
         "types": "./dist/cjs/temporal/index.d.ts",
         "default": "./dist/cjs/temporal/index.js"
       }
+    },
+    "./nano": {
+      "import": {
+        "types": "./dist/nano/index.d.ts",
+        "default": "./dist/nano/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/nano/index.d.ts",
+        "default": "./dist/cjs/nano/index.js"
+      }
+    },
+    "./ai": {
+      "import": {
+        "types": "./dist/ai/index.d.ts",
+        "default": "./dist/ai/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/ai/index.d.ts",
+        "default": "./dist/cjs/ai/index.js"
+      }
+    },
+    "./prisma": {
+      "import": {
+        "types": "./dist/prisma/index.d.ts",
+        "default": "./dist/prisma/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/prisma/index.d.ts",
+        "default": "./dist/cjs/prisma/index.js"
+      }
     }
   },
   "files": [
@@ -321,7 +351,7 @@
     {
       "name": "Root (@intech-software/chronera)",
       "path": "dist/index.js",
-      "limit": "55 KB"
+      "limit": "62 KB"
     },
     {
       "name": "Calendar (@intech-software/chronera/calendar)",
@@ -402,6 +432,21 @@
       "name": "Temporal (@intech-software/chronera/temporal)",
       "path": "dist/temporal/index.js",
       "limit": "30 KB"
+    },
+    {
+      "name": "Nano (@intech-software/chronera/nano)",
+      "path": "dist/nano/index.js",
+      "limit": "5 KB"
+    },
+    {
+      "name": "AI (@intech-software/chronera/ai)",
+      "path": "dist/ai/index.js",
+      "limit": "28 KB"
+    },
+    {
+      "name": "Prisma (@intech-software/chronera/prisma)",
+      "path": "dist/prisma/index.js",
+      "limit": "32 KB"
     }
   ],
   "publishConfig": {

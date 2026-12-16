@@ -28,6 +28,9 @@ describe("package exports", () => {
     expect(pkg.exports["./react"]).toBeDefined();
     expect(pkg.exports["./thai"]).toBeDefined();
     expect(pkg.exports["./temporal"]).toBeDefined();
+    expect(pkg.exports["./nano"]).toBeDefined();
+    expect(pkg.exports["./ai"]).toBeDefined();
+    expect(pkg.exports["./prisma"]).toBeDefined();
   });
 
   it("exports all expected symbols from root", () => {
@@ -342,14 +345,36 @@ describe("package exports", () => {
     const cjsRoot = require("../../dist/cjs/index.js");
     const cjsThai = require("../../dist/cjs/thai/index.js");
     const cjsTemporal = require("../../dist/cjs/temporal/index.js");
+    const cjsNano = require("../../dist/cjs/nano/index.js");
+    const cjsAi = require("../../dist/cjs/ai/index.js");
+    const cjsPrisma = require("../../dist/cjs/prisma/index.js");
     const cjsPkg = require("../../dist/cjs/package.json");
 
     expect(cjsPkg.type).toBe("commonjs");
     expect(typeof cjsRoot.chronera).toBe("function");
     expect(typeof cjsRoot.localDate).toBe("function");
+    expect(typeof cjsRoot.getAvailableSlots).toBe("function");
+    expect(typeof cjsRoot.nextBillingDate).toBe("function");
+    expect(typeof cjsRoot.parseFlexibleDate).toBe("function");
+    expect(typeof cjsRoot.formatDurationClock).toBe("function");
     expect(cjsThai.thai.fiscalYear("2026-10-15").fiscalYearBE).toBe(2570);
     expect(cjsTemporal.temporal.toPlainDate("2026-10-29").toString()).toBe(
       "2026-10-29",
     );
+    expect(cjsNano.nano("2026-10-29").addDays(1).toString()).toBe("2026-10-30");
+    expect(typeof cjsAi.buildTemporalContext).toBe("function");
+    expect(typeof cjsPrisma.toPrismaDate).toBe("function");
+  });
+
+  it("exports nano, ai, and prisma ESM symbols cleanly", async () => {
+    const NanoExports = await import("../../dist/nano/index.js");
+    const AiExports = await import("../../dist/ai/index.js");
+    const PrismaExports = await import("../../dist/prisma/index.js");
+
+    expect(typeof NanoExports.nano).toBe("function");
+    expect(typeof NanoExports.parseIsoDate).toBe("function");
+    expect(typeof AiExports.buildTemporalContext).toBe("function");
+    expect(typeof AiExports.getChroneraAiTools).toBe("function");
+    expect(typeof PrismaExports.createChroneraPrismaExtension).toBe("function");
   });
 });

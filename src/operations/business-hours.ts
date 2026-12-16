@@ -204,7 +204,7 @@ function normalizeShiftWindows(
 /**
  * Returns the normalized shift windows for a given absolute day.
  */
-function getShiftsForDay(
+export function getShiftsForDay(
   absDay: number,
   schedule: BusinessSchedule,
 ): readonly NormalizedShift[] {
@@ -218,7 +218,7 @@ function getShiftsForDay(
 /**
  * Checks whether a given absolute day is a working day under the provided schedule.
  */
-function isWorkingScheduleDay(
+export function isWorkingScheduleDay(
   absDay: number,
   schedule: BusinessSchedule,
 ): boolean {
@@ -376,7 +376,7 @@ function extractTimeInfo(
   );
 }
 
-function zonedFieldsToInstant(
+export function zonedFieldsToInstant(
   year: number,
   month: number,
   day: number,

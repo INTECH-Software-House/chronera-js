@@ -26,6 +26,7 @@ export const ADAPTER_DIRS = [
   "arktype",
   "compat",
   "drizzle",
+  "prisma",
   "react",
   "standard",
   "superjson",
@@ -47,7 +48,13 @@ export const CORE_AND_ENGINE_DIRS = [
   "operations",
 ] as const;
 
-export const FEATURE_SUBPATH_DIRS = ["scheduling", "thai", "temporal"] as const;
+export const FEATURE_SUBPATH_DIRS = [
+  "ai",
+  "nano",
+  "scheduling",
+  "temporal",
+  "thai",
+] as const;
 
 async function getFiles(dir: string): Promise<string[]> {
   const dirents = await readdir(dir, { withFileTypes: true });
