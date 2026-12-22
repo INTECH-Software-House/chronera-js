@@ -1,0 +1,100 @@
+import type { HolidayCalendar } from "../types.js";
+
+/**
+ * Federal Statutory Public Holidays for Malaysia 🇲🇾
+ * Holidays Act 1951 (Act 369) with Sunday-to-Monday substitution.
+ */
+export const malaysiaHolidays: HolidayCalendar = {
+  country: "MY",
+  countryName: "Malaysia",
+  defaultWeekendDays: [6, 7],
+  rules: [
+    {
+      type: "fixed",
+      id: "my-new-year",
+      month: 1,
+      day: 1,
+      name: "Tahun Baru",
+      nameEn: "New Year's Day",
+      observed: "sunday-to-monday",
+    },
+    {
+      type: "fixed",
+      id: "my-labour-day",
+      month: 5,
+      day: 1,
+      name: "Hari Pekerja",
+      nameEn: "Labour Day",
+      observed: "sunday-to-monday",
+    },
+    {
+      type: "floating",
+      id: "my-agong-birthday",
+      month: 6,
+      weekday: 1,
+      occurrence: 1,
+      name: "Hari Keputeraan Seri Paduka Baginda Yang di-Pertuan Agong",
+      nameEn: "Yang di-Pertuan Agong's Birthday",
+    },
+    {
+      type: "fixed",
+      id: "my-national-day",
+      month: 8,
+      day: 31,
+      name: "Hari Kebangsaan",
+      nameEn: "National Day",
+      observed: "sunday-to-monday",
+    },
+    {
+      type: "fixed",
+      id: "my-malaysia-day",
+      month: 9,
+      day: 16,
+      name: "Hari Malaysia",
+      nameEn: "Malaysia Day",
+      observed: "sunday-to-monday",
+    },
+    {
+      type: "hijri",
+      id: "my-hari-raya-puasa",
+      hijriMonth: 10,
+      hijriDay: 1,
+      durationDays: 2,
+      name: "Hari Raya Aidilfitri",
+      nameEn: "Hari Raya Aidilfitri (Eid al-Fitr)",
+    },
+    {
+      type: "hijri",
+      id: "my-hari-raya-haji",
+      hijriMonth: 12,
+      hijriDay: 10,
+      name: "Hari Raya Aidiladha",
+      nameEn: "Hari Raya Aidiladha (Eid al-Adha)",
+    },
+    {
+      type: "hijri",
+      id: "my-awal-muharram",
+      hijriMonth: 1,
+      hijriDay: 1,
+      name: "Awal Muharram",
+      nameEn: "Awal Muharram (Islamic New Year)",
+    },
+    {
+      type: "hijri",
+      id: "my-maulidur-rasul",
+      hijriMonth: 3,
+      hijriDay: 12,
+      name: "Maulidur Rasul",
+      nameEn: "Prophet Muhammad's Birthday",
+    },
+    {
+      type: "fixed",
+      id: "my-christmas",
+      month: 12,
+      day: 25,
+      name: "Hari Krismas",
+      nameEn: "Christmas Day",
+      observed: "sunday-to-monday",
+    },
+  ],
+};

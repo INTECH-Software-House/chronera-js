@@ -47,13 +47,24 @@ const I18N = {
 };
 
 const RECIPES = {
-  nano: `// @intech-software/chronera/nano (~2.8 kB Brotli) + Booking & Billing
+  nano: `// @intech-software/chronera/nano (~2.8 kB Brotli) + Dashboard Presets & Billing
 import { nano, formatDurationClock } from "@intech-software/chronera/nano";
-import { getAvailableSlots, calculateSubscriptionProration } from "@intech-software/chronera";
+import {
+  chronera,
+  comparePeriod,
+  getAvailableSlots,
+  calculateSubscriptionProration,
+} from "@intech-software/chronera";
 
-// Ultra-light immutable chain for everyday date math & timer displays
+// Ultra-light immutable chain + fluent rescue constructors (v0.3.5)
 const due = nano("2026-01-31").addMonths(1); // "2026-02-28"
 const elapsed = formatDurationClock(3_665_000); // "01:01:05"
+const qStart = chronera.fromFlexible("29 ต.ค. 2569").startOfQuarter(); // "2026-10-01"
+
+// Half-open SQL KPI comparison window (YoY / MoM / PoP)
+const kpi = comparePeriod("last-quarter", "previous-year", {
+  timeZone: "Asia/Bangkok",
+});
 
 // SaaS Proration with sticky end-of-month anchor (Jan 31 -> Feb 28)
 const invoice = calculateSubscriptionProration({
@@ -64,25 +75,31 @@ const invoice = calculateSubscriptionProration({
   newPrice: 99,
 });
 
-// Holiday-aware clinic/meeting booking slots
+// Holiday-aware booking slots (20 Countries incl. TH, MY, ID, VN, PH, SG, KR)
 const slots = getAvailableSlots({
   start: "2026-10-23", end: "2026-10-26", durationMinutes: 60,
   schedule: { timeZone: "Asia/Bangkok", country: "TH" },
 });`,
-  ai: `// @intech-software/chronera/ai — Hallucination-Proof LLM Grounding
+  ai: `// @intech-software/chronera/ai — OpenAI, Gemini, Anthropic & MCP Tools (v0.3.5)
 import {
   buildTemporalContext,
   getChroneraAiTools,
+  getChroneraAnthropicTools,
+  getChroneraMcpTools,
   executeChroneraToolCall,
 } from "@intech-software/chronera/ai";
 
 // Inject live timezone + Thai Fiscal BE + upcoming holidays into system prompt
 const ctx = buildTemporalContext({ timeZone: "Asia/Bangkok", country: "TH" });
-const tools = getChroneraAiTools(); // 4 JSON Schema tools (OpenAI/Gemini/Anthropic)
+const openaiTools = getChroneraAiTools(); // 6 tools (OpenAI / Gemini)
+const claudeTools = getChroneraAnthropicTools(); // Anthropic input_schema
+const mcpTools = getChroneraMcpTools(); // Model Context Protocol inputSchema
 
-const result = executeChroneraToolCall("chronera_parse_date", {
-  input: "29 ต.ค. 2569",
-}); // -> { kind: "local-date", detectedFormat: "thai-named-month", value: 2026-10-29 }`,
+const range = executeChroneraToolCall("chronera_date_range_preset", {
+  preset: "this-thai-fiscal-year",
+  timeZone: "Asia/Bangkok",
+  compare: "previous-year",
+});`,
   prisma: `// @intech-software/chronera/prisma + Drizzle Zero-Drift ORM
 import { createChroneraPrismaExtension, toPrismaDate } from "@intech-software/chronera/prisma";
 import { createChroneraDateColumn } from "@intech-software/chronera/drizzle";
@@ -91,7 +108,7 @@ const ext = createChroneraPrismaExtension();
 // const prisma = new PrismaClient().$extends(ext);
 // Guaranteed UTC-midnight Date without +07:00 off-by-1-day DB corruption
 const dbDate = toPrismaDate("2026-10-29");`,
-  nestjs: `// NestJS / CommonJS / Jest (Native Dual CJS Support in v0.3.4)
+  nestjs: `// NestJS / CommonJS / Jest (Native Dual CJS Support in v0.3.5)
 const { Injectable } = require("@nestjs/common");
 const { chronera } = require("@intech-software/chronera");
 const { thai } = require("@intech-software/chronera/thai");

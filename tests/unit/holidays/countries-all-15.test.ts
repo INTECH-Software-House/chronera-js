@@ -9,7 +9,7 @@ import { BUILT_IN_HOLIDAYS } from "../../../src/holidays/countries/index.js";
 
 import type { CountryCode } from "../../../src/holidays/types.js";
 
-describe("15 Countries National Public Holidays Suite", () => {
+describe("20 Countries National Public Holidays Suite", () => {
   const allCountries: CountryCode[] = [
     "TH",
     "JP",
@@ -26,10 +26,15 @@ describe("15 Countries National Public Holidays Suite", () => {
     "AU",
     "CN",
     "HK",
+    "MY",
+    "ID",
+    "VN",
+    "PH",
+    "KR",
   ];
 
-  it("contains all 15 countries in the built-in catalog", () => {
-    expect(Object.keys(BUILT_IN_HOLIDAYS)).toHaveLength(15);
+  it("contains all 20 countries in the built-in catalog", () => {
+    expect(Object.keys(BUILT_IN_HOLIDAYS)).toHaveLength(20);
     for (const code of allCountries) {
       expect(BUILT_IN_HOLIDAYS[code]).toBeDefined();
       expect(BUILT_IN_HOLIDAYS[code].country).toBe(code);
@@ -184,6 +189,60 @@ describe("15 Countries National Public Holidays Suite", () => {
       expect(isPublicHoliday(createLocalDate(2026, 7, 1), "HK")).toBe(true);
       expect(isPublicHoliday(createLocalDate(2026, 10, 1), "HK")).toBe(true);
       expect(isPublicHoliday(createLocalDate(2026, 4, 3), "HK")).toBe(true); // Good Friday
+    });
+  });
+
+  describe("🇲🇾 Malaysia (MY)", () => {
+    it("recognizes Merdeka Day (Aug 31), Malaysia Day (Sep 16), Agong's Birthday (1st Mon Jun), and Hijri Eids", () => {
+      expect(isPublicHoliday(createLocalDate(2026, 8, 31), "MY")).toBe(true);
+      expect(isPublicHoliday(createLocalDate(2026, 9, 16), "MY")).toBe(true);
+      expect(isPublicHoliday(createLocalDate(2026, 6, 1), "MY")).toBe(true); // 1st Mon Jun 2026
+      const myHolidays = getPublicHolidays(2026, "MY");
+      expect(myHolidays.some((h) => h.id.includes("hari-raya-puasa"))).toBe(
+        true,
+      );
+    });
+  });
+
+  describe("🇮🇩 Indonesia (ID)", () => {
+    it("recognizes Independence Day (Aug 17), Pancasila Day (Jun 1), Good Friday, Ascension, and Idul Fitri", () => {
+      expect(isPublicHoliday(createLocalDate(2026, 8, 17), "ID")).toBe(true);
+      expect(isPublicHoliday(createLocalDate(2026, 6, 1), "ID")).toBe(true);
+      expect(isPublicHoliday(createLocalDate(2026, 4, 3), "ID")).toBe(true); // Good Friday
+      expect(isPublicHoliday(createLocalDate(2026, 5, 14), "ID")).toBe(true); // Ascension
+      const idHolidays = getPublicHolidays(2026, "ID");
+      expect(idHolidays.some((h) => h.id.includes("idul-fitri"))).toBe(true);
+    });
+  });
+
+  describe("🇻🇳 Vietnam (VN)", () => {
+    it("recognizes Reunification Day (Apr 30), Labour Day (May 1), and National Day (Sep 2-3 from 2021)", () => {
+      expect(isPublicHoliday(createLocalDate(2026, 4, 30), "VN")).toBe(true);
+      expect(isPublicHoliday(createLocalDate(2026, 5, 1), "VN")).toBe(true);
+      expect(isPublicHoliday(createLocalDate(2026, 9, 2), "VN")).toBe(true);
+      expect(isPublicHoliday(createLocalDate(2026, 9, 3), "VN")).toBe(true);
+      expect(isPublicHoliday(createLocalDate(2020, 9, 3), "VN")).toBe(false);
+    });
+  });
+
+  describe("🇵🇭 Philippines (PH)", () => {
+    it("recognizes Day of Valor (Apr 9), Independence Day (Jun 12), National Heroes Day (last Mon Aug), Maundy Thursday, and Rizal Day", () => {
+      expect(isPublicHoliday(createLocalDate(2026, 4, 2), "PH")).toBe(true); // Maundy Thursday
+      expect(isPublicHoliday(createLocalDate(2026, 4, 9), "PH")).toBe(true);
+      expect(isPublicHoliday(createLocalDate(2026, 6, 12), "PH")).toBe(true);
+      expect(isPublicHoliday(createLocalDate(2026, 8, 31), "PH")).toBe(true); // Last Mon Aug 2026
+      expect(isPublicHoliday(createLocalDate(2026, 12, 30), "PH")).toBe(true);
+    });
+  });
+
+  describe("🇰🇷 South Korea (KR)", () => {
+    it("recognizes Independence Movement Day (Mar 1 + substitute Mon), Children's Day (May 5), Liberation Day (Aug 15), and Hangul Day (Oct 9)", () => {
+      // 2026-03-01 is Sunday -> Monday Mar 2 observed substitute holiday
+      expect(isPublicHoliday(createLocalDate(2026, 3, 1), "KR")).toBe(true);
+      expect(isPublicHoliday(createLocalDate(2026, 3, 2), "KR")).toBe(true);
+      expect(isPublicHoliday(createLocalDate(2026, 5, 5), "KR")).toBe(true);
+      expect(isPublicHoliday(createLocalDate(2026, 8, 15), "KR")).toBe(true);
+      expect(isPublicHoliday(createLocalDate(2026, 10, 9), "KR")).toBe(true);
     });
   });
 });

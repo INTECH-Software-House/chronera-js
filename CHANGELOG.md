@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.5] - 2026-12-22
+
+### Added
+
+- **Dashboard Date Range Presets & KPI Period-over-Period Comparison (`src/operations/date-range-presets.ts`, `/scheduling`, root)**:
+  - Introduces `getDateRangePreset()` covering 16 standard BI/analytics presets (`"today"`, `"yesterday"`, `"last-7-days"`, `"last-30-days"`, `"last-90-days"`, `"this-week"`, `"last-week"`, `"this-month"`, `"last-month"`, `"this-quarter"`, `"last-quarter"`, `"mtd"`, `"qtd"`, `"ytd"`, `"this-thai-fiscal-year"`, `"last-thai-fiscal-year"`) returning exact civil dates AND timezone-aware half-open SQL boundaries (`[startInstant, endExclusiveInstant)`).
+  - Introduces `comparePeriod()` supporting `"previous-period"` (calendar-aligned for month/quarter/fiscal-year and equal-day-count for rolling/custom ranges) and `"previous-year"` (with Feb 29 leap-year clamping).
+- **Fluent Daily-Driver Ergonomics (`src/chronera.ts`, `src/index.ts`) & Headless React Date Picker (`@intech-software/chronera/react`)**:
+  - Adds `.startOfWeek()`, `.endOfWeek()`, `.startOfQuarter()`, `.endOfQuarter()`, `.isToday()`, `.isYesterday()`, `.isTomorrow()`, `.isPast()`, `.isFuture()`, `.isSameMonth()`, `.isSameYear()`, `.clamp(min, max)` on `Chronera`, plus `chronera.min()`, `chronera.max()`, and tree-shaken root rescue constructors `chronera.fromFlexible()`, `chronera.fromExcel()`, `chronera.fromUnixAuto()` (plus standalone `chroneraFromFlexible`, `chroneraFromExcel`, `chroneraFromUnixAuto`) without bloating subpath adapter bundles.
+  - Adds headless `useDateRange()` React hook (`src/react/index.ts`) supporting built-in presets, `minDate` / `maxDate`, `disableWeekends`, and statutory `disabledHolidays` blocking.
+- **ASEAN + South Korea 20-Country Holiday Expansion (`src/holidays/countries/`)**:
+  - Expands built-in holiday coverage from 15 to **20 countries** by adding **Malaysia (`MY`)**, **Indonesia (`ID`)**, **Vietnam (`VN`)**, **Philippines (`PH`)**, and **South Korea (`KR`)** with statutory solar, floating, Easter, Hijri, and substitute-day rules.
+- **Multi-Provider AI SDK & MCP Support (`@intech-software/chronera/ai`)**:
+  - Adds `getChroneraAnthropicTools()` (`input_schema`) and `getChroneraMcpTools()` (`inputSchema` for Model Context Protocol `tools/list`), plus 2 new deterministic AI tools: `chronera_date_range_preset` and `chronera_convert_calendar` (now 6 tools total).
+
+### Fixed & Verified
+
+- **Proxy / Deep-Clone Interoperability Fix on `Chronera` (`src/chronera.ts`)**:
+  - Replaced ES private slot `#value` with `private readonly _value` + `Object.freeze(this)` so deep-cloning / proxy libraries (`ArkType`, `Vue`, `Immer`, test matchers) work directly on `Chronera` instances without throwing `TypeError: Cannot read private member #value`.
+- **Eliminated V8 Coverage Blind Spot (`vitest.config.ts`) & Adapter Coverage Hardening**:
+  - Narrowed V8 coverage exclusions from `"src/**/index.ts"` to only true re-export barrels, exposing real coverage across all 16 subpath implementation files (`src/valibot/index.ts`, `src/arktype/index.ts`, `src/drizzle/index.ts`, `src/thai/index.ts`, `src/ai/index.ts`, `src/nano/index.ts`, `src/prisma/index.ts`, `src/react/index.ts`, etc.) and added full adapter test coverage (`115` test files, `896` tests).
+- **Security Audit & Dependency Hygiene (`pnpm-workspace.yaml`, `package.json`, `.github/workflows/pages.yml`)**:
+  - Resolved `GHSA-rfgr-cjwv-66j6` (`semver < 7.8.6` ReDoS in devDependencies) via `pnpm` override (`>=7.8.6`), returning `pnpm audit --audit-level=low` to `0 vulnerabilities`, and applied all 6 open Dependabot updates (`actions/configure-pages@v6`, `actions/upload-pages-artifact@v5`, `actions/deploy-pages@v5`, `@types/node@26.6.12`, `valibot@1.6.0`, `@playwright/test@1.66.0`).
+
 ## [0.3.4] - 2026-12-16
 
 ### Added

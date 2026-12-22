@@ -1,3 +1,5 @@
+import { calendarDate } from "../core/calendar-date.js";
+import { formatGregorianMonthCode } from "../core/gregorian-math.js";
 import { instantFromEpochMilliseconds } from "../core/instant.js";
 import { localDate } from "../core/local-date.js";
 import { getIsoDayOfWeek } from "../core/iso-week.js";
@@ -14,6 +16,13 @@ import {
   isBusinessDay,
 } from "../operations/business-days.js";
 import { addDays, getAbsoluteDay } from "../operations/convenience.js";
+import { convertCalendarDate } from "../operations/convert-calendar-date.js";
+import {
+  comparePeriod,
+  getDateRangePreset,
+  type DateRangePresetId,
+  type PeriodComparisonMode,
+} from "../operations/date-range-presets.js";
 import { getAvailableSlots } from "../operations/booking-slots.js";
 import {
   getPublicHolidays,
@@ -29,7 +38,12 @@ import {
 import { getThaiSsoWageCeiling } from "../operations/thai-sso.js";
 
 import type { HolidayTarget } from "../holidays/types.js";
-import type { Instant, LocalDate, TimeZoneId } from "../public-types.js";
+import type {
+  CalendarId,
+  Instant,
+  LocalDate,
+  TimeZoneId,
+} from "../public-types.js";
 
 const WEEKDAY_EN = [
   "",
@@ -215,12 +229,24 @@ export interface ChroneraAiToolDeclaration {
   };
 }
 
+export interface ChroneraAnthropicToolDeclaration {
+  readonly name: string;
+  readonly description: string;
+  readonly input_schema: Record<string, unknown>;
+}
+
+export interface ChroneraMcpToolDeclaration {
+  readonly name: string;
+  readonly description: string;
+  readonly inputSchema: Record<string, unknown>;
+}
+
 export interface ChroneraAiToolsOptions {
   readonly includeThaiTools?: boolean;
 }
 
 /**
- * Returns OpenAI / Gemini / Anthropic JSON-Schema tool definitions for deterministic date operations.
+ * Returns OpenAI / Gemini JSON-Schema tool definitions for deterministic date operations.
  */
 export function getChroneraAiTools(
   options: Readonly<ChroneraAiToolsOptions> = {},
@@ -296,6 +322,93 @@ export function getChroneraAiTools(
         },
       },
     },
+    {
+      type: "function",
+      function: {
+        name: "chronera_date_range_preset",
+        description:
+          "Resolve analytics/SQL dashboard date presets ('last-7-days', 'last-quarter', 'ytd', 'this-thai-fiscal-year', etc.) into exact ISO dates, half-open UTC timestamps, and optional comparison windows.",
+        parameters: {
+          type: "object",
+          properties: {
+            preset: {
+              type: "string",
+              enum: [
+                "today",
+                "yesterday",
+                "last-7-days",
+                "last-30-days",
+                "last-90-days",
+                "this-week",
+                "last-week",
+                "this-month",
+                "last-month",
+                "this-quarter",
+                "last-quarter",
+                "mtd",
+                "qtd",
+                "ytd",
+                "this-thai-fiscal-year",
+                "last-thai-fiscal-year",
+              ],
+            },
+            timeZone: {
+              type: "string",
+              description: "IANA time zone (e.g. 'Asia/Bangkok', 'UTC').",
+            },
+            now: {
+              type: "string",
+              description: "Optional reference ISO date or timestamp.",
+            },
+            weekStartsOn: {
+              type: "integer",
+              enum: [1, 7],
+            },
+            compare: {
+              type: "string",
+              enum: ["previous-period", "previous-year"],
+              description:
+                "Optional comparison window mode for KPI delta queries.",
+            },
+          },
+          required: ["preset"],
+        },
+      },
+    },
+    {
+      type: "function",
+      function: {
+        name: "chronera_convert_calendar",
+        description:
+          "Convert a Gregorian/Thai B.E. date accurately across 10 calendar systems (buddhist, japanese, roc, islamic-civil, islamic-umalqura, islamic-tbla, persian, indian, gregory, iso8601).",
+        parameters: {
+          type: "object",
+          properties: {
+            date: {
+              type: "string",
+              description:
+                "Date string (ISO YYYY-MM-DD or Thai Buddhist date like '29 ต.ค. 2569').",
+            },
+            targetCalendar: {
+              type: "string",
+              enum: [
+                "gregory",
+                "iso8601",
+                "buddhist",
+                "japanese",
+                "roc",
+                "islamic-civil",
+                "islamic-umalqura",
+                "islamic-tbla",
+                "persian",
+                "indian",
+              ],
+            },
+          },
+          required: ["date", "targetCalendar"],
+        },
+      },
+    },
   ];
 
   if (options.includeThaiTools ?? true) {
@@ -337,6 +450,32 @@ export function getChroneraAiTools(
   }
 
   return tools;
+}
+
+/**
+ * Returns Anthropic Claude Messages API tool definitions (`{ name, description, input_schema }`).
+ */
+export function getChroneraAnthropicTools(
+  options: Readonly<ChroneraAiToolsOptions> = {},
+): ChroneraAnthropicToolDeclaration[] {
+  return getChroneraAiTools(options).map((tool) => ({
+    name: tool.function.name,
+    description: tool.function.description,
+    input_schema: tool.function.parameters,
+  }));
+}
+
+/**
+ * Returns Model Context Protocol (MCP `tools/list`) tool definitions (`{ name, description, inputSchema }`).
+ */
+export function getChroneraMcpTools(
+  options: Readonly<ChroneraAiToolsOptions> = {},
+): ChroneraMcpToolDeclaration[] {
+  return getChroneraAiTools(options).map((tool) => ({
+    name: tool.function.name,
+    description: tool.function.description,
+    inputSchema: tool.function.parameters,
+  }));
 }
 
 /**
@@ -403,6 +542,106 @@ export function executeChroneraToolCall(
         },
         now: start,
       });
+    }
+    case "chronera_date_range_preset": {
+      const preset = String(args["preset"] ?? "today") as DateRangePresetId;
+      const timeZone =
+        typeof args["timeZone"] === "string" ? args["timeZone"] : "UTC";
+      const now =
+        typeof args["now"] === "string" || typeof args["now"] === "number"
+          ? args["now"]
+          : undefined;
+      const weekStartsOn = args["weekStartsOn"] === 7 ? 7 : 1;
+      const opts = {
+        timeZone,
+        weekStartsOn: weekStartsOn as 1 | 7,
+        ...(now !== undefined ? { now } : {}),
+      };
+      const compareMode = args["compare"];
+      if (
+        compareMode === "previous-period" ||
+        compareMode === "previous-year"
+      ) {
+        const cmp = comparePeriod(
+          preset,
+          compareMode as PeriodComparisonMode,
+          opts,
+        );
+        return {
+          mode: cmp.mode,
+          timeZone: cmp.timeZone,
+          current: {
+            startIsoDate: cmp.current.startIsoDate,
+            endIsoDate: cmp.current.endIsoDate,
+            startInstantIso: new Date(
+              cmp.current.startInstant.epochMilliseconds,
+            ).toISOString(),
+            endExclusiveInstantIso: new Date(
+              cmp.current.endExclusiveInstant.epochMilliseconds,
+            ).toISOString(),
+            dayCount: cmp.current.dayCount,
+          },
+          previous: {
+            startIsoDate: cmp.previous.startIsoDate,
+            endIsoDate: cmp.previous.endIsoDate,
+            startInstantIso: new Date(
+              cmp.previous.startInstant.epochMilliseconds,
+            ).toISOString(),
+            endExclusiveInstantIso: new Date(
+              cmp.previous.endExclusiveInstant.epochMilliseconds,
+            ).toISOString(),
+            dayCount: cmp.previous.dayCount,
+          },
+        };
+      }
+      const res = getDateRangePreset(preset, opts);
+      return {
+        preset: res.preset,
+        timeZone: res.timeZone,
+        startIsoDate: res.startIsoDate,
+        endIsoDate: res.endIsoDate,
+        startInstantIso: new Date(
+          res.startInstant.epochMilliseconds,
+        ).toISOString(),
+        endExclusiveInstantIso: new Date(
+          res.endExclusiveInstant.epochMilliseconds,
+        ).toISOString(),
+        dayCount: res.dayCount,
+      };
+    }
+    case "chronera_convert_calendar": {
+      const dateStr = String(args["date"] ?? "");
+      const parsed = parseFlexibleDate(dateStr);
+      if (parsed.kind !== "local-date") {
+        throw new ChroneraError(
+          "CHRONERA_INVALID_DATE",
+          "chronera_convert_calendar requires a calendar date input.",
+        );
+      }
+      const ld = parsed.value as LocalDate;
+      const targetCalendar = String(
+        args["targetCalendar"] ?? "buddhist",
+      ) as CalendarId;
+      const src = calendarDate({
+        calendar: "gregory",
+        year: ld.year,
+        monthCode: formatGregorianMonthCode(ld.month),
+        day: ld.day,
+      });
+      const converted = convertCalendarDate(src, targetCalendar);
+      return {
+        sourceIsoDate: formatLocalIso(ld),
+        targetCalendar,
+        year: converted.value.year,
+        monthCode: converted.value.monthCode,
+        day: converted.value.day,
+        ...(converted.value.era !== undefined
+          ? { era: converted.value.era }
+          : {}),
+        ...(converted.value.eraYear !== undefined
+          ? { eraYear: converted.value.eraYear }
+          : {}),
+      };
     }
     case "chronera_thai_compliance": {
       const op = String(args["operation"] ?? "fiscal_year");

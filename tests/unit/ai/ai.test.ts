@@ -5,6 +5,8 @@ import {
   buildTemporalContext,
   executeChroneraToolCall,
   getChroneraAiTools,
+  getChroneraAnthropicTools,
+  getChroneraMcpTools,
 } from "../../../src/ai/index.js";
 
 describe("AI Agent Temporal Grounding & Tool Calling", () => {
@@ -88,18 +90,28 @@ describe("AI Agent Temporal Grounding & Tool Calling", () => {
     );
   });
 
-  it("getChroneraAiTools declares 4 tools by default and 3 when includeThaiTools is false", () => {
+  it("getChroneraAiTools, Anthropic, and MCP formatters declare 6 tools (5 without Thai)", () => {
     const allTools = getChroneraAiTools();
-    expect(allTools).toHaveLength(4);
+    expect(allTools).toHaveLength(6);
     expect(allTools.map((t) => t.function.name)).toEqual([
       "chronera_parse_date",
       "chronera_business_day",
       "chronera_find_available_slots",
+      "chronera_date_range_preset",
+      "chronera_convert_calendar",
       "chronera_thai_compliance",
     ]);
 
     const coreOnly = getChroneraAiTools({ includeThaiTools: false });
-    expect(coreOnly).toHaveLength(3);
+    expect(coreOnly).toHaveLength(5);
+
+    const anthropicTools = getChroneraAnthropicTools();
+    expect(anthropicTools).toHaveLength(6);
+    expect(anthropicTools[0]!.input_schema).toHaveProperty("type", "object");
+
+    const mcpTools = getChroneraMcpTools({ includeThaiTools: false });
+    expect(mcpTools).toHaveLength(5);
+    expect(mcpTools[0]!.inputSchema).toHaveProperty("type", "object");
   });
 
   it("executeChroneraToolCall runs all 4 tools cleanly and throws on invalid ops/inputs", () => {
@@ -193,6 +205,52 @@ describe("AI Agent Temporal Grounding & Tool Calling", () => {
       year: 2026,
     }) as { maxWage: number };
     expect(sso.maxWage).toBe(17500);
+
+    const rangePreset = executeChroneraToolCall("chronera_date_range_preset", {
+      preset: "last-quarter",
+      timeZone: "Asia/Bangkok",
+      now: "2026-10-29",
+    }) as { startIsoDate: string; endIsoDate: string; dayCount: number };
+    expect(rangePreset.startIsoDate).toBe("2026-07-01");
+    expect(rangePreset.endIsoDate).toBe("2026-09-30");
+    expect(rangePreset.dayCount).toBe(92);
+
+    const rangeCompare = executeChroneraToolCall("chronera_date_range_preset", {
+      preset: "last-7-days",
+      timeZone: "UTC",
+      now: "2026-10-29",
+      weekStartsOn: 7,
+      compare: "previous-period",
+    }) as {
+      mode: string;
+      current: { startIsoDate: string };
+      previous: { startIsoDate: string; endIsoDate: string };
+    };
+    expect(rangeCompare.mode).toBe("previous-period");
+    expect(rangeCompare.current.startIsoDate).toBe("2026-10-23");
+    expect(rangeCompare.previous.startIsoDate).toBe("2026-10-16");
+    expect(rangeCompare.previous.endIsoDate).toBe("2026-10-22");
+
+    const convBe = executeChroneraToolCall("chronera_convert_calendar", {
+      date: "2026-10-29",
+      targetCalendar: "buddhist",
+    }) as { year: number; targetCalendar: string };
+    expect(convBe.targetCalendar).toBe("buddhist");
+    expect(convBe.year).toBe(2569);
+
+    const convJp = executeChroneraToolCall("chronera_convert_calendar", {
+      date: "29 ต.ค. 2569",
+      targetCalendar: "japanese",
+    }) as { era?: string; eraYear?: number };
+    expect(convJp.era).toBe("reiwa");
+    expect(convJp.eraYear).toBe(8);
+
+    expect(() =>
+      executeChroneraToolCall("chronera_convert_calendar", {
+        date: "1790000000",
+        targetCalendar: "buddhist",
+      }),
+    ).toThrow(ChroneraError);
 
     expect(() =>
       executeChroneraToolCall("chronera_thai_compliance", {

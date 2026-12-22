@@ -25,7 +25,7 @@ pnpm add @intech-software/chronera
 ```
 
 - **Zero runtime dependencies** (`"dependencies": {}`) — 100% Universal across **Node.js `>=22.14`**, **NestJS (`require()`)**, **Next.js (App Router / RSC)**, **Bun**, **Cloudflare Workers / Edge**, and **Browsers**.
-- **Dual ESM + CommonJS (`v0.3.4`)** — Full `import` and `require()` resolution verified with `publint --strict` and `@arethetypeswrong/cli` (`node16-cjs`, `node16-esm`, `bundler`) across `npm`, `pnpm`, `yarn` (PnP), and `bun`.
+- **Dual ESM + CommonJS (`v0.3.5`)** — Full `import` and `require()` resolution verified with `publint --strict` and `@arethetypeswrong/cli` (`node16-cjs`, `node16-esm`, `bundler`) across `npm`, `pnpm`, `yarn` (PnP), and `bun`.
 - **Clean Architecture 2.0** — 20 tree-shakable subpath entrypoints (including the **~2.8 kB Brotli** `@intech-software/chronera/nano` daily-driver) enforced by a 7-rule AST boundary checker.
 
 ---
@@ -34,18 +34,18 @@ pnpm add @intech-software/chronera
 
 JavaScript `Date` conflates calendar dates (`YYYY-MM-DD`) with epoch timestamps (`Instant`), silently rolls invalid dates like `2026-02-30` into March, and lacks multi-calendar, Bank of Thailand financial settlement, or HR/Tax domain primitives.
 
-| Capability                                                   | Chronera (`v0.3.4`)                                              | Native `Date`       | `Day.js`              | `date-fns`          |
+| Capability                                                   | Chronera (`v0.3.5`)                                              | Native `Date`       | `Day.js`              | `date-fns`          |
 | ------------------------------------------------------------ | ---------------------------------------------------------------- | ------------------- | --------------------- | ------------------- |
 | Zero runtime dependencies                                    | **Yes (`0`)**                                                    | Built-in            | Core only (+ plugins) | Yes                 |
 | Ultra-light micro subpath                                    | **Yes (`/nano` ~2.8 kB Brotli)**                                 | Built-in            | ~2.9 kB               | Tree-shakable       |
 | Native Dual ESM + CommonJS                                   | **Yes (`import` + `require`)**                                   | Built-in            | CJS + ESM             | ESM + CJS           |
 | Separates `LocalDate` vs `Instant` vs `ZonedDateTime`        | **Yes (Branded Union)**                                          | No                  | No                    | No (`Date` wrapper) |
 | Rejects rollover (`2026-02-30`) & rescues Thai/Excel/Unix    | **Yes (`safeParseLocalDate` + `parseFlexibleDate`)**             | No (rolls to Mar 2) | No                    | Partial             |
-| Booking slots, SaaS billing anchor & proration engines       | **Yes (`/scheduling`, root)**                                    | Manual              | Manual                | Manual              |
-| AI prompt temporal grounding & tool schemas                  | **Yes (`/ai`)**                                                  | No                  | No                    | No                  |
+| Dashboard presets, booking slots, SaaS billing & proration   | **Yes (`/scheduling`, root)**                                    | Manual              | Manual                | Manual              |
+| AI prompt grounding + OpenAI / Gemini / Anthropic / MCP      | **Yes (`/ai`)**                                                  | No                  | No                    | No                  |
 | 10 Calendar Systems ($O(1)$ pivot)                           | **Yes (`buddhist`, `japanese`, `roc`, `persian`, `hijri`, ...)** | `Intl` display only | Plugin                | No                  |
 | Zero-polyfill TC39 `Temporal` bridge                         | **Yes (`/temporal`)**                                            | No                  | No                    | No                  |
-| 15-Country Holidays + Civil vs BOT Bank Divergence           | **Yes (`/holidays`, `/thai`)**                                   | No                  | No                    | No                  |
+| 20-Country Holidays (ASEAN+KR+Global) + Civil vs BOT Bank    | **Yes (`/holidays`, `/thai`)**                                   | No                  | No                    | No                  |
 | Thai Tax, SSO `17,500`, S.118 Severance, Suriyayatra Lunar   | **Yes (`/thai`)**                                                | No                  | No                    | No                  |
 | Prisma, Drizzle, Zod v3/v4, Valibot, ArkType, StandardSchema | **Yes (Dedicated subpaths)**                                     | Manual              | Manual                | Manual              |
 
@@ -171,22 +171,22 @@ console.log(back.getThaiFiscalYear().fiscalYearBE); // 2570
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | `@intech-software/chronera`            | Core primitives, fluent `chronera()`, booking slots, SaaS billing, rescue parser, calendars & compliance                 |
 | `@intech-software/chronera/nano`       | Ultra-lightweight (**~2.8 kB** Brotli) daily-driver (`NanoDate`, `nano()`, Gregorian arithmetic & `formatDurationClock`) |
-| `@intech-software/chronera/ai`         | Hallucination-proof LLM temporal prompt grounding & OpenAI/Gemini/Anthropic tool schemas (`executeChroneraToolCall`)     |
+| `@intech-software/chronera/ai`         | Hallucination-proof LLM temporal prompt grounding & OpenAI/Gemini/Anthropic/MCP tools (`executeChroneraToolCall`)        |
 | `@intech-software/chronera/prisma`     | Zero-drift Prisma `@db.Date`/`DateTime` serializers & `$extends` client helpers (`createChroneraPrismaExtension`)        |
 | `@intech-software/chronera/thai`       | Dedicated Thai Enterprise Suite (Fiscal, Tax PND/PP30, BOT Banking, Payday, SSO 1-10, Labour S.118, Suriyayatra Lunar)   |
 | `@intech-software/chronera/temporal`   | Zero-dependency TC39 `Temporal` interop bridge (`toTemporal*` / `fromTemporal*`)                                         |
 | `@intech-software/chronera/calendar`   | 10 calendar adapters (`gregory`, `iso8601`, `buddhist`, `japanese`, `roc`, `persian`, `indian`, `islamic-*`)             |
-| `@intech-software/chronera/holidays`   | 15-country statutory schedules, `TH` vs `TH-BOT`, unlimited-year Suriyayatra & custom override registry                  |
+| `@intech-software/chronera/holidays`   | 20-country statutory schedules (incl. ASEAN+KR), `TH` vs `TH-BOT`, unlimited-year Suriyayatra & custom override registry |
 | `@intech-software/chronera/format`     | Internationalized formatting, `formatDurationClock()`, official legal presets, and LDML pattern engine                   |
 | `@intech-software/chronera/parse`      | Strict ISO 8601 + dirty-input rescue parsers (`parseFlexibleDate`, `parseUnixTimestampAuto`, `fromExcelSerialDate`)      |
-| `@intech-software/chronera/scheduling` | Booking slot engine, SaaS billing cycles/proration, 5-field Cron, RFC 5545 `RRULE`, `.ics`, & time-series buckets        |
+| `@intech-software/chronera/scheduling` | Date range presets, period compare, booking slots, SaaS billing/proration, Cron, `RRULE`, `.ics`, & time-series buckets  |
 | `@intech-software/chronera/drizzle`    | Zero-drift Drizzle ORM column types (`createChroneraDateColumn`, `toSqlDate`, `fromSqlDate`)                             |
 | `@intech-software/chronera/zod`        | Zod v3 & v4 schema validators (`zChronera`, `zLocalDate`, `zInstant`, `zZonedDateTime`)                                  |
 | `@intech-software/chronera/valibot`    | Valibot v1 tree-shakable schema validators (`vChronera`, `vLocalDate`, `vInstant`, `vZonedDateTime`)                     |
 | `@intech-software/chronera/arktype`    | ArkType v2 validators (`aChronera`, `aLocalDate`, `aInstant`)                                                            |
 | `@intech-software/chronera/standard`   | Zero-dependency [Standard Schema v1](https://standardschema.dev/) (`~standard`) compliance                               |
 | `@intech-software/chronera/superjson`  | Lossless SuperJSON transformers for Next.js RSC / tRPC (`registerChroneraSuperJSON`)                                     |
-| `@intech-software/chronera/react`      | React 18/19 hooks (`useNow`, `useElapsedTime`, `useTimeAgo`, `useCalendarGrid`, `useCountdown`, `useBusinessHours`)      |
+| `@intech-software/chronera/react`      | React 18/19 hooks (`useDateRange`, `useNow`, `useElapsedTime`, `useTimeAgo`, `useCalendarGrid`, `useCountdown`)          |
 | `@intech-software/chronera/compat`     | Day.js / Moment drop-in compatibility wrapper (`dayjs()`, `formatDayjs()`, duck-typing)                                  |
 | `@intech-software/chronera/testing`    | Deterministic clock mocking (`setSystemTime`, `withMockTime`) and holiday fixtures                                       |
 
@@ -195,12 +195,20 @@ console.log(back.getThaiFiscalYear().fiscalYearBE); // 2570
 ## Everyday SaaS, AI, ORM & Validation Recipes
 
 ```ts
-// 1. Booking Availability & SaaS Billing Anchor / Proration
+// 1. Dashboard Date Range Presets, Booking Availability & SaaS Billing Proration
 import {
+  chronera,
+  getDateRangePreset,
+  comparePeriod,
   getAvailableSlots,
   calculateSubscriptionProration,
-  parseFlexibleDate,
 } from "@intech-software/chronera";
+
+const qKpi = comparePeriod("last-quarter", "previous-year", {
+  timeZone: "Asia/Bangkok",
+}); // Half-open SQL bounds: [startInstant, endExclusiveInstant)
+
+const rescued = chronera.fromFlexible("29 ต.ค. 2569").startOfQuarter(); // 2026-10-01
 
 const openSlots = getAvailableSlots({
   start: "2026-10-23",
@@ -221,24 +229,25 @@ const invoice = calculateSubscriptionProration({
   newPrice: 99,
 }); // Exact millisecond credit & charge with sticky anchor (Jan 31 -> Feb 28!)
 
-const imported = parseFlexibleDate("29 ต.ค. 2569"); // Buddhist BE -> 2026-10-29
-
-// 2. AI Agent Temporal Grounding & Tool Execution
+// 2. AI Agent Temporal Grounding & Multi-Provider Tools (OpenAI · Gemini · Anthropic · MCP)
 import {
   buildTemporalContext,
   getChroneraAiTools,
+  getChroneraAnthropicTools,
+  getChroneraMcpTools,
 } from "@intech-software/chronera/ai";
 const ctx = buildTemporalContext({ timeZone: "Asia/Bangkok", country: "TH" });
-// Inject ctx.promptText into OpenAI/Gemini/Anthropic system prompt + pass getChroneraAiTools()
+const mcpTools = getChroneraMcpTools(); // Ready for MCP tools/list!
 
 // 3. Prisma ORM & Drizzle ORM Zero-Drift Dates
 import { createChroneraPrismaExtension } from "@intech-software/chronera/prisma";
 import { createChroneraDateColumn } from "@intech-software/chronera/drizzle";
 const prismaDates = createChroneraPrismaExtension(); // client.$toPrismaDate / $toLocalDate
 
-// 4. Zod v3/v4, React 19 & SuperJSON
+// 4. Zod v3/v4, Headless React 19 Date Range Picker & SuperJSON
 import { zChronera } from "@intech-software/chronera/zod";
 import {
+  useDateRange,
   useElapsedTime,
   useTimeAgo,
   useCalendarGrid,
@@ -265,7 +274,7 @@ registerChroneraSuperJSON(SuperJSON);
 
 - **Clean Architecture 2.0**: Verified by AST boundary checker (`scripts/check-architecture.ts`) enforcing 7 strict layer rules (zero Node.js built-ins in `src/`, isolated adapters, zero circular facade imports).
 - **TypeScript 6.0 Strict**: `strict: true`, `exactOptionalPropertyTypes: true`, zero `any`, type-level assertions tested via `tstyche`.
-- **High Test & Mutation Rigor**: `880+` unit/package tests plus property-based (`fast-check`) & fuzzing suites exceeding `90%` statement/line/function and `85%` branch coverage.
+- **High Test & Mutation Rigor**: `896+` unit/package tests plus property-based (`fast-check`) & fuzzing suites exceeding `90%` statement/line/function and `85%` branch coverage across all modules and subpath adapters.
 - **Package Integrity**: Every tarball is verified with `size-limit`, `publint --strict`, `attw` (`--profile node16`), and automated ESM + CJS consumer installation scripts across `npm`, `pnpm`, `yarn`, and `bun`.
 
 ---
@@ -274,7 +283,7 @@ registerChroneraSuperJSON(SuperJSON);
 
 - **[Live Interactive Workbench](https://intech-software-house.github.io/chronera-js/)** — Test all 7 calendars, BOT vs Civil divergences, Suriyayatra lunar phases, and Thai Payroll/Tax/SSO formulas interactively.
 - **[Full Architecture & Domain Specification](docs/SPECIFICATION.md)** — Complete specification covering conceptual models, determinism contracts, calendar algorithms, and API contracts.
-- **[Changelog](CHANGELOG.md)** — Release history from `0.1.0` through `0.3.4`.
+- **[Changelog](CHANGELOG.md)** — Release history from `0.1.0` through `0.3.5`.
 - **[Contributing](CONTRIBUTING.md)** & **[Security Policy](SECURITY.md)**.
 
 ## License

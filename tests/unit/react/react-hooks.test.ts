@@ -6,6 +6,7 @@ import {
   useCountdown,
   useBusinessHours,
   useElapsedTime,
+  useDateRange,
 } from "../../../src/react/index.js";
 import { chronera } from "../../../src/chronera.js";
 import React from "react";
@@ -19,6 +20,7 @@ describe("React Reactive Hooks", () => {
     expect(typeof useCountdown).toBe("function");
     expect(typeof useBusinessHours).toBe("function");
     expect(typeof useElapsedTime).toBe("function");
+    expect(typeof useDateRange).toBe("function");
   });
 
   it("useCalendarGrid creates memoized grid structure", () => {
@@ -115,5 +117,51 @@ describe("React Reactive Hooks", () => {
     expect(compactResult!.formatted).toContain("ชม.");
     expect(instantResult!.elapsedMs).toBeGreaterThanOrEqual(3_660_000);
     expect(dateResult!.elapsedMs).toBeGreaterThanOrEqual(3_660_000);
+  });
+
+  it("useDateRange resolves initialPreset, disabled holidays/weekends/bounds, and range queries", () => {
+    let presetHook: ReturnType<typeof useDateRange> | null = null;
+    let customHook: ReturnType<typeof useDateRange> | null = null;
+    let emptyHook: ReturnType<typeof useDateRange> | null = null;
+
+    function TestDateRange() {
+      presetHook = useDateRange({
+        initialPreset: "last-7-days",
+        now: "2026-10-29",
+        timeZone: "Asia/Bangkok",
+        weekStartsOn: 1,
+        minDate: "2026-10-01",
+        maxDate: "2026-10-31",
+        disableWeekends: true,
+        disabledHolidays: "TH",
+      });
+      customHook = useDateRange({
+        initialStart: "2026-10-20",
+        initialEnd: null,
+      });
+      emptyHook = useDateRange();
+      return React.createElement("div", null, String(presetHook.dayCount));
+    }
+
+    const html = renderToString(React.createElement(TestDateRange));
+    expect(html).toContain("7");
+    expect(presetHook!.activePreset).toBe("last-7-days");
+    expect(presetHook!.isComplete).toBe(true);
+    expect(presetHook!.dayCount).toBe(7);
+    expect(presetHook!.isStart("2026-10-23")).toBe(true);
+    expect(presetHook!.isEnd("2026-10-29")).toBe(true);
+    expect(presetHook!.isInRange("2026-10-26")).toBe(true);
+    expect(presetHook!.isInRange("2026-10-10")).toBe(false);
+    expect(presetHook!.isDisabled("2026-09-30")).toBe(true); // < minDate
+    expect(presetHook!.isDisabled("2026-11-01")).toBe(true); // > maxDate
+    expect(presetHook!.isDisabled("2026-10-24")).toBe(true); // Saturday weekend
+    expect(presetHook!.isDisabled("2026-10-23")).toBe(true); // Chulalongkorn Day TH holiday
+    expect(presetHook!.isDisabled("2026-10-26")).toBe(false); // Open Monday
+
+    expect(customHook!.isComplete).toBe(false);
+    expect(customHook!.isInRange("2026-10-20")).toBe(true);
+    expect(customHook!.isEnd("2026-10-20")).toBe(false);
+    expect(emptyHook!.isInRange("2026-10-20")).toBe(false);
+    expect(emptyHook!.isStart("2026-10-20")).toBe(false);
   });
 });

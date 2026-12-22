@@ -1,6 +1,6 @@
 {
   "name": "@intech-software/chronera",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "A universal, type-safe date, time, calendar, era, locale, and timezone toolkit for JavaScript and TypeScript.",
   "keywords": [
     "date",
@@ -44,7 +44,12 @@
     "severance",
     "labour-law",
     "prorated-salary",
-    "custom-holidays"
+    "custom-holidays",
+    "date-range",
+    "prisma",
+    "ai-tools",
+    "mcp",
+    "asean"
   ],
   "author": "Pawapon Thammalangka <108130529+ParkPawapon@users.noreply.github.com> (https://github.com/ParkPawapon)",
   "license": "Apache-2.0",
@@ -376,52 +381,52 @@
     {
       "name": "Scheduling (@intech-software/chronera/scheduling)",
       "path": "dist/scheduling/index.js",
-      "limit": "30 KB"
+      "limit": "32 KB"
     },
     {
       "name": "Zod (@intech-software/chronera/zod)",
       "path": "dist/zod/index.js",
-      "limit": "30 KB"
+      "limit": "32 KB"
     },
     {
       "name": "Valibot (@intech-software/chronera/valibot)",
       "path": "dist/valibot/index.js",
-      "limit": "30 KB"
+      "limit": "32 KB"
     },
     {
       "name": "Compat (@intech-software/chronera/compat)",
       "path": "dist/compat/index.js",
-      "limit": "30 KB"
+      "limit": "32 KB"
     },
     {
       "name": "Testing (@intech-software/chronera/testing)",
       "path": "dist/testing/index.js",
-      "limit": "30 KB"
+      "limit": "32 KB"
     },
     {
       "name": "Standard (@intech-software/chronera/standard)",
       "path": "dist/standard/index.js",
-      "limit": "30 KB"
+      "limit": "32 KB"
     },
     {
       "name": "SuperJSON (@intech-software/chronera/superjson)",
       "path": "dist/superjson/index.js",
-      "limit": "30 KB"
+      "limit": "32 KB"
     },
     {
       "name": "Drizzle (@intech-software/chronera/drizzle)",
       "path": "dist/drizzle/index.js",
-      "limit": "30 KB"
+      "limit": "32 KB"
     },
     {
       "name": "ArkType (@intech-software/chronera/arktype)",
       "path": "dist/arktype/index.js",
-      "limit": "30 KB"
+      "limit": "32 KB"
     },
     {
       "name": "React (@intech-software/chronera/react)",
       "path": "dist/react/index.js",
-      "limit": "32 KB"
+      "limit": "36 KB"
     },
     {
       "name": "Thai (@intech-software/chronera/thai)",
@@ -431,7 +436,7 @@
     {
       "name": "Temporal (@intech-software/chronera/temporal)",
       "path": "dist/temporal/index.js",
-      "limit": "30 KB"
+      "limit": "32 KB"
     },
     {
       "name": "Nano (@intech-software/chronera/nano)",
@@ -458,10 +463,10 @@
     "@changesets/cli": "3.0.3",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
-    "@playwright/test": "1.64.1",
+    "@playwright/test": "1.66.0",
     "@size-limit/file": "13.0.3",
     "@size-limit/preset-small-lib": "^13.0.3",
-    "@types/node": "26.6.2",
+    "@types/node": "26.6.12",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@typescript-eslint/eslint-plugin": "8.72.0",
@@ -482,7 +487,7 @@
     "tstyche": "7.2.5",
     "tsx": "4.23.15",
     "typescript": "6.0.3",
-    "valibot": "^1.5.0",
+    "valibot": "^1.6.0",
     "vitest": "4.1.12",
     "zod": "^4.6.7"
   }

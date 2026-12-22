@@ -1,7 +1,11 @@
 import { localDate } from "./core/local-date.js";
 import { instantFromEpochMilliseconds } from "./core/instant.js";
 import { zonedDateTime } from "./core/zoned-date-time.js";
-import { formatGregorianMonthCode } from "./core/gregorian-math.js";
+import {
+  daysInGregorianMonth,
+  formatGregorianMonthCode,
+} from "./core/gregorian-math.js";
+import { getIsoDayOfWeek } from "./core/iso-week.js";
 import { formatDate } from "./format/format-date.js";
 import { formatDateTime } from "./format/format-date-time.js";
 import { formatInTimeZone } from "./operations/timezone.js";
@@ -10,6 +14,7 @@ import {
   addDays,
   addMonths,
   addYears,
+  getAbsoluteDay,
   startOfMonth,
   endOfMonth,
   startOfYear,
@@ -21,6 +26,10 @@ import {
   isSameDay,
   isBetween,
 } from "./operations/convenience.js";
+import {
+  projectInstantToZonedFields,
+  validateTimeZone,
+} from "./runtime/timezone.js";
 import {
   startOfDay,
   endOfDay,
@@ -171,7 +180,7 @@ function resolveBusinessDaysOptions(
  * over Chronera's functional domain primitives.
  */
 export class Chronera {
-  readonly #value:
+  private readonly _value:
     | LocalDate
     | Instant
     | ZonedDateTime
@@ -188,7 +197,8 @@ export class Chronera {
       | LocalDateTime
       | LocalTime,
   ) {
-    this.#value = value;
+    this._value = value;
+    Object.freeze(this);
   }
 
   /**
@@ -201,67 +211,67 @@ export class Chronera {
     | CalendarDate
     | LocalDateTime
     | LocalTime {
-    return this.#value;
+    return this._value;
   }
 
   /**
    * The kind of the underlying domain object.
    */
   get kind(): string {
-    return "kind" in this.#value ? this.#value.kind : "unknown";
+    return "kind" in this._value ? this._value.kind : "unknown";
   }
 
   // --- Conversions ---
 
   toLocalDate(): LocalDate {
-    if (this.#value.kind === "local-date") return this.#value;
-    if (this.#value.kind === "calendar-date") {
-      const g = convertCalendarDate(this.#value, "gregory").value;
+    if (this._value.kind === "local-date") return this._value;
+    if (this._value.kind === "calendar-date") {
+      const g = convertCalendarDate(this._value, "gregory").value;
       return localDate(g.year, g.month ?? 1, g.day);
     }
-    if (this.#value.kind === "zoned-date-time") {
-      const f = getZonedFields(this.#value);
+    if (this._value.kind === "zoned-date-time") {
+      const f = getZonedFields(this._value);
       return localDate(f.year, f.month, f.day);
     }
-    if (this.#value.kind === "local-date-time") {
-      return this.#value.date;
+    if (this._value.kind === "local-date-time") {
+      return this._value.date;
     }
-    if (this.#value.kind === "instant") {
-      const d = new Date(this.#value.epochMilliseconds);
+    if (this._value.kind === "instant") {
+      const d = new Date(this._value.epochMilliseconds);
       return localDate(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
     }
     throw new ChroneraError(
       "CHRONERA_UNSUPPORTED_OPERATION",
-      `Cannot convert ${this.#value.kind} to LocalDate.`,
+      `Cannot convert ${this._value.kind} to LocalDate.`,
     );
   }
 
   toInstant(): Instant {
-    if (this.#value.kind === "instant") return this.#value;
-    if (this.#value.kind === "zoned-date-time") return this.#value.instant;
-    if (this.#value.kind === "local-date") {
+    if (this._value.kind === "instant") return this._value;
+    if (this._value.kind === "zoned-date-time") return this._value.instant;
+    if (this._value.kind === "local-date") {
       const ms = Date.UTC(
-        this.#value.year,
-        this.#value.month - 1,
-        this.#value.day,
+        this._value.year,
+        this._value.month - 1,
+        this._value.day,
       );
       return instantFromEpochMilliseconds(ms);
     }
-    if (this.#value.kind === "local-date-time") {
+    if (this._value.kind === "local-date-time") {
       const ms = Date.UTC(
-        this.#value.date.year,
-        this.#value.date.month - 1,
-        this.#value.date.day,
-        this.#value.time.hour,
-        this.#value.time.minute,
-        this.#value.time.second,
-        this.#value.time.millisecond,
+        this._value.date.year,
+        this._value.date.month - 1,
+        this._value.date.day,
+        this._value.time.hour,
+        this._value.time.minute,
+        this._value.time.second,
+        this._value.time.millisecond,
       );
       return instantFromEpochMilliseconds(ms);
     }
     throw new ChroneraError(
       "CHRONERA_UNSUPPORTED_OPERATION",
-      `Cannot convert ${this.#value.kind} to Instant.`,
+      `Cannot convert ${this._value.kind} to Instant.`,
     );
   }
 
@@ -270,15 +280,15 @@ export class Chronera {
   }
 
   toZoned(timeZone: TimeZoneId, calendar: CalendarId = "gregory"): Chronera {
-    if (this.#value.kind === "zoned-date-time") {
-      return new Chronera(withTimeZone(this.#value, timeZone));
+    if (this._value.kind === "zoned-date-time") {
+      return new Chronera(withTimeZone(this._value, timeZone));
     }
-    if (this.#value.kind === "local-date") {
+    if (this._value.kind === "local-date") {
       const zdt = createZonedDateTime(
         {
-          year: this.#value.year,
-          month: this.#value.month,
-          day: this.#value.day,
+          year: this._value.year,
+          month: this._value.month,
+          day: this._value.day,
         },
         timeZone,
         { calendar },
@@ -293,15 +303,15 @@ export class Chronera {
     timeZone: TimeZoneId = "UTC",
     calendar: CalendarId = "gregory",
   ): ZonedDateTime {
-    if (this.#value.kind === "zoned-date-time") {
-      return this.#value;
+    if (this._value.kind === "zoned-date-time") {
+      return this._value;
     }
-    if (this.#value.kind === "local-date") {
+    if (this._value.kind === "local-date") {
       return createZonedDateTime(
         {
-          year: this.#value.year,
-          month: this.#value.month,
-          day: this.#value.day,
+          year: this._value.year,
+          month: this._value.month,
+          day: this._value.day,
         },
         timeZone,
         { calendar },
@@ -313,15 +323,15 @@ export class Chronera {
 
   toIXDTF(options?: FormatIXDTFOptions): string {
     const zdt = this.toZonedDateTime(
-      this.#value.kind === "zoned-date-time" ? this.#value.timeZone : "UTC",
-      this.#value.kind === "zoned-date-time" ? this.#value.calendar : "gregory",
+      this._value.kind === "zoned-date-time" ? this._value.timeZone : "UTC",
+      this._value.kind === "zoned-date-time" ? this._value.calendar : "gregory",
     );
     return formatIXDTF(zdt, options);
   }
 
   toCalendar(calendarId: CalendarId): Chronera {
-    if (this.#value.kind === "calendar-date") {
-      return new Chronera(convertCalendarDate(this.#value, calendarId).value);
+    if (this._value.kind === "calendar-date") {
+      return new Chronera(convertCalendarDate(this._value, calendarId).value);
     }
     const ld = this.toLocalDate();
     const calDate: CalendarDate = {
@@ -338,8 +348,8 @@ export class Chronera {
   // --- Arithmetic (Calendar & Date) ---
 
   addDays(amount: number): Chronera {
-    if (this.#value.kind === "zoned-date-time") {
-      return new Chronera(addZonedDuration(this.#value, { days: amount }));
+    if (this._value.kind === "zoned-date-time") {
+      return new Chronera(addZonedDuration(this._value, { days: amount }));
     }
     const ld = this.toLocalDate();
     return new Chronera(addDays(ld, amount));
@@ -350,8 +360,8 @@ export class Chronera {
   }
 
   addMonths(amount: number): Chronera {
-    if (this.#value.kind === "zoned-date-time") {
-      return new Chronera(addZonedDuration(this.#value, { months: amount }));
+    if (this._value.kind === "zoned-date-time") {
+      return new Chronera(addZonedDuration(this._value, { months: amount }));
     }
     const ld = this.toLocalDate();
     return new Chronera(addMonths(ld, amount));
@@ -362,8 +372,8 @@ export class Chronera {
   }
 
   addYears(amount: number): Chronera {
-    if (this.#value.kind === "zoned-date-time") {
-      return new Chronera(addZonedDuration(this.#value, { years: amount }));
+    if (this._value.kind === "zoned-date-time") {
+      return new Chronera(addZonedDuration(this._value, { years: amount }));
     }
     const ld = this.toLocalDate();
     return new Chronera(addYears(ld, amount));
@@ -374,8 +384,8 @@ export class Chronera {
   }
 
   addHours(amount: number): Chronera {
-    if (this.#value.kind === "zoned-date-time") {
-      return new Chronera(addZonedDuration(this.#value, { hours: amount }));
+    if (this._value.kind === "zoned-date-time") {
+      return new Chronera(addZonedDuration(this._value, { hours: amount }));
     }
     const inst = this.toInstant();
     return new Chronera(addHours(inst, amount));
@@ -386,8 +396,8 @@ export class Chronera {
   }
 
   addMinutes(amount: number): Chronera {
-    if (this.#value.kind === "zoned-date-time") {
-      return new Chronera(addZonedDuration(this.#value, { minutes: amount }));
+    if (this._value.kind === "zoned-date-time") {
+      return new Chronera(addZonedDuration(this._value, { minutes: amount }));
     }
     const inst = this.toInstant();
     return new Chronera(addMinutes(inst, amount));
@@ -398,8 +408,8 @@ export class Chronera {
   }
 
   addSeconds(amount: number): Chronera {
-    if (this.#value.kind === "zoned-date-time") {
-      return new Chronera(addZonedDuration(this.#value, { seconds: amount }));
+    if (this._value.kind === "zoned-date-time") {
+      return new Chronera(addZonedDuration(this._value, { seconds: amount }));
     }
     const inst = this.toInstant();
     return new Chronera(addSeconds(inst, amount));
@@ -410,16 +420,16 @@ export class Chronera {
   }
 
   addDuration(duration: Duration): Chronera {
-    if (this.#value.kind === "zoned-date-time") {
-      return new Chronera(addZonedDuration(this.#value, duration));
+    if (this._value.kind === "zoned-date-time") {
+      return new Chronera(addZonedDuration(this._value, duration));
     }
     const ld = this.toLocalDate();
     return new Chronera(addDuration(ld, duration));
   }
 
   subtractDuration(duration: Duration): Chronera {
-    if (this.#value.kind === "zoned-date-time") {
-      return new Chronera(subtractZonedDuration(this.#value, duration));
+    if (this._value.kind === "zoned-date-time") {
+      return new Chronera(subtractZonedDuration(this._value, duration));
     }
     const ld = this.toLocalDate();
     return new Chronera(subtractDuration(ld, duration));
@@ -435,6 +445,31 @@ export class Chronera {
     const ld = this.toLocalDate();
     const inst = endOfDay(ld);
     return new Chronera(inst);
+  }
+
+  startOfWeek(weekStartsOn: 1 | 7 = 1): Chronera {
+    const ld = this.toLocalDate();
+    const dow = getIsoDayOfWeek(getAbsoluteDay(ld));
+    const offset = weekStartsOn === 7 ? dow % 7 : dow - 1;
+    return new Chronera(addDays(ld, -offset));
+  }
+
+  endOfWeek(weekStartsOn: 1 | 7 = 1): Chronera {
+    return this.startOfWeek(weekStartsOn).addDays(6);
+  }
+
+  startOfQuarter(): Chronera {
+    const ld = this.toLocalDate();
+    const qStartMonth = Math.floor((ld.month - 1) / 3) * 3 + 1;
+    return new Chronera(localDate(ld.year, qStartMonth, 1));
+  }
+
+  endOfQuarter(): Chronera {
+    const ld = this.toLocalDate();
+    const qEndMonth = Math.floor((ld.month - 1) / 3) * 3 + 3;
+    return new Chronera(
+      localDate(ld.year, qEndMonth, daysInGregorianMonth(ld.year, qEndMonth)),
+    );
   }
 
   startOfMonth(): Chronera {
@@ -567,7 +602,7 @@ export class Chronera {
 
   isBefore(other: ChroneraInput): boolean {
     const o = chronera(other);
-    if (this.#value.kind === "instant" || o.#value.kind === "instant") {
+    if (this._value.kind === "instant" || o._value.kind === "instant") {
       return (
         this.toInstant().epochMilliseconds < o.toInstant().epochMilliseconds
       );
@@ -577,7 +612,7 @@ export class Chronera {
 
   isAfter(other: ChroneraInput): boolean {
     const o = chronera(other);
-    if (this.#value.kind === "instant" || o.#value.kind === "instant") {
+    if (this._value.kind === "instant" || o._value.kind === "instant") {
       return (
         this.toInstant().epochMilliseconds > o.toInstant().epochMilliseconds
       );
@@ -587,7 +622,7 @@ export class Chronera {
 
   isEqual(other: ChroneraInput): boolean {
     const o = chronera(other);
-    if (this.#value.kind === "instant" || o.#value.kind === "instant") {
+    if (this._value.kind === "instant" || o._value.kind === "instant") {
       return (
         this.toInstant().epochMilliseconds === o.toInstant().epochMilliseconds
       );
@@ -598,6 +633,62 @@ export class Chronera {
   isSameDay(other: ChroneraInput): boolean {
     const o = chronera(other);
     return isSameDay(this.toLocalDate(), o.toLocalDate());
+  }
+
+  isSameMonth(other: ChroneraInput): boolean {
+    const a = this.toLocalDate();
+    const b = chronera(other).toLocalDate();
+    return a.year === b.year && a.month === b.month;
+  }
+
+  isSameYear(other: ChroneraInput): boolean {
+    return this.toLocalDate().year === chronera(other).toLocalDate().year;
+  }
+
+  isToday(timeZone?: TimeZoneId): boolean {
+    const nowInst = instantFromEpochMilliseconds(getNowDate().getTime());
+    let todayLd: LocalDate;
+    if (timeZone) {
+      validateTimeZone(timeZone);
+      const z = projectInstantToZonedFields(nowInst, timeZone);
+      todayLd = localDate(z.year, z.month, z.day);
+    } else {
+      const now = getNowDate();
+      todayLd = localDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
+    }
+    return isSameDay(this.toLocalDate(), todayLd);
+  }
+
+  isYesterday(timeZone?: TimeZoneId): boolean {
+    return this.addDays(1).isToday(timeZone);
+  }
+
+  isTomorrow(timeZone?: TimeZoneId): boolean {
+    return this.subtractDays(1).isToday(timeZone);
+  }
+
+  isPast(reference?: ChroneraInput): boolean {
+    const ref = reference !== undefined ? chronera(reference) : chronera();
+    return this.isBefore(ref);
+  }
+
+  isFuture(reference?: ChroneraInput): boolean {
+    const ref = reference !== undefined ? chronera(reference) : chronera();
+    return this.isAfter(ref);
+  }
+
+  clamp(min: ChroneraInput, max: ChroneraInput): Chronera {
+    const minC = chronera(min);
+    const maxC = chronera(max);
+    if (minC.isAfter(maxC)) {
+      throw new ChroneraError(
+        "CHRONERA_OUT_OF_RANGE",
+        "clamp() min bound cannot be after max bound.",
+      );
+    }
+    if (this.isBefore(minC)) return minC;
+    if (this.isAfter(maxC)) return maxC;
+    return this;
   }
 
   isBetween(
@@ -646,16 +737,16 @@ export class Chronera {
       }
     }
 
-    if (this.#value.kind === "zoned-date-time") {
+    if (this._value.kind === "zoned-date-time") {
       if (
         typeof resolvedPattern === "string" ||
         resolvedPattern === undefined
       ) {
-        return formatZonedDateTime(this.#value, resolvedPattern);
+        return formatZonedDateTime(this._value, resolvedPattern);
       }
-      return formatDateTime(this.#value.instant, {
-        timeZone: this.#value.timeZone,
-        calendar: this.#value.calendar,
+      return formatDateTime(this._value.instant, {
+        timeZone: this._value.timeZone,
+        calendar: this._value.calendar,
         ...(resolvedPattern as FormatDateTimeOptions),
       });
     }
@@ -663,9 +754,9 @@ export class Chronera {
       const inst = this.toInstant();
       return formatInTimeZone(inst, "UTC", resolvedPattern);
     }
-    if (this.#value.kind === "instant") {
+    if (this._value.kind === "instant") {
       return formatDateTime(
-        this.#value,
+        this._value,
         resolvedPattern as FormatDateTimeOptions,
       );
     }
@@ -809,14 +900,14 @@ export class Chronera {
    * Converts this Chronera instance into a TC39 `Temporal.PlainDate` (or structural `TemporalPlainDateLike`).
    */
   toTemporalPlainDate(options?: ToTemporalOptions): TemporalPlainDateLike {
-    return toTemporalPlainDate(this.#value as LocalDate, options);
+    return toTemporalPlainDate(this._value as LocalDate, options);
   }
 
   /**
    * Converts this Chronera instance into a TC39 `Temporal.PlainTime` (or structural `TemporalPlainTimeLike`).
    */
   toTemporalPlainTime(options?: ToTemporalOptions): TemporalPlainTimeLike {
-    return toTemporalPlainTime(this.#value as LocalTime, options);
+    return toTemporalPlainTime(this._value as LocalTime, options);
   }
 
   /**
@@ -825,7 +916,7 @@ export class Chronera {
   toTemporalPlainDateTime(
     options?: ToTemporalOptions,
   ): TemporalPlainDateTimeLike {
-    return toTemporalPlainDateTime(this.#value as LocalDateTime, options);
+    return toTemporalPlainDateTime(this._value as LocalDateTime, options);
   }
 
   /**
@@ -843,8 +934,8 @@ export class Chronera {
     calendar?: CalendarId,
     options?: ToTemporalOptions,
   ): TemporalZonedDateTimeLike {
-    if (this.#value.kind === "zoned-date-time") {
-      return toTemporalZonedDateTime(this.#value, timeZone, calendar, options);
+    if (this._value.kind === "zoned-date-time") {
+      return toTemporalZonedDateTime(this._value, timeZone, calendar, options);
     }
     const zdt = this.toZoned(
       timeZone ?? "UTC",
@@ -858,12 +949,27 @@ export class Chronera {
   }
 
   toString(): string {
-    if (this.#value.kind === "local-date") {
-      const { year, month, day } = this.#value;
+    if (this._value.kind === "local-date") {
+      const { year, month, day } = this._value;
       return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
     }
     return this.toISOString();
   }
+}
+
+export interface ChroneraBaseFactory {
+  (input?: ChroneraInput): Chronera;
+  /** Returns the earliest date/instant among the given inputs. */
+  min(...inputs: readonly ChroneraInput[]): Chronera;
+  /** Returns the latest date/instant among the given inputs. */
+  max(...inputs: readonly ChroneraInput[]): Chronera;
+}
+
+function chroneraBase(input?: ChroneraInput): Chronera {
+  if (input instanceof Chronera) {
+    return input;
+  }
+  return new Chronera(resolvePrimitiveInput(input));
 }
 
 /**
@@ -877,9 +983,36 @@ export class Chronera {
  *   .format({ locale: "th-TH", style: "long" });
  * ```
  */
-export function chronera(input?: ChroneraInput): Chronera {
-  if (input instanceof Chronera) {
-    return input;
-  }
-  return new Chronera(resolvePrimitiveInput(input));
-}
+export const chronera: ChroneraBaseFactory = /*#__PURE__*/ Object.assign(
+  chroneraBase,
+  {
+    min(...inputs: readonly ChroneraInput[]): Chronera {
+      if (inputs.length === 0) {
+        throw new ChroneraError(
+          "CHRONERA_OUT_OF_RANGE",
+          "chronera.min() requires at least one date input.",
+        );
+      }
+      let best = chroneraBase(inputs[0]);
+      for (let i = 1; i < inputs.length; i++) {
+        const candidate = chroneraBase(inputs[i]);
+        if (candidate.isBefore(best)) best = candidate;
+      }
+      return best;
+    },
+    max(...inputs: readonly ChroneraInput[]): Chronera {
+      if (inputs.length === 0) {
+        throw new ChroneraError(
+          "CHRONERA_OUT_OF_RANGE",
+          "chronera.max() requires at least one date input.",
+        );
+      }
+      let best = chroneraBase(inputs[0]);
+      for (let i = 1; i < inputs.length; i++) {
+        const candidate = chroneraBase(inputs[i]);
+        if (candidate.isAfter(best)) best = candidate;
+      }
+      return best;
+    },
+  },
+);

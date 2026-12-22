@@ -1,5 +1,63 @@
-export { chronera, Chronera } from "./chronera.js";
-export type { ChroneraInput } from "./chronera.js";
+import {
+  chronera as baseChronera,
+  Chronera,
+  type ChroneraBaseFactory,
+  type ChroneraInput,
+} from "./chronera.js";
+import {
+  fromExcelSerialDate,
+  parseFlexibleDate,
+  parseUnixTimestampAuto,
+  type FlexibleParseOptions,
+} from "./parse/parse-flexible.js";
+
+export interface ChroneraFactory extends ChroneraBaseFactory {
+  /** Strictly parses dirty/human/Thai B.E./Unix/Excel inputs into a fluent `Chronera` instance. */
+  fromFlexible(
+    input: string | number | Date,
+    options?: Readonly<FlexibleParseOptions>,
+  ): Chronera;
+  /** Converts an Excel 1900-epoch serial date number into a fluent `Chronera` instance. */
+  fromExcel(serial: number): Chronera;
+  /** Auto-detects Unix epoch unit (s / ms / us / ns) and returns a fluent `Chronera` instance. */
+  fromUnixAuto(epoch: number | string): Chronera;
+}
+
+/** Strictly parses dirty/human/Thai B.E./Unix/Excel inputs into a fluent `Chronera` instance. */
+export function chroneraFromFlexible(
+  input: string | number | Date,
+  options?: Readonly<FlexibleParseOptions>,
+): Chronera {
+  return baseChronera(parseFlexibleDate(input, options).value);
+}
+
+/** Converts an Excel 1900-epoch serial date number into a fluent `Chronera` instance. */
+export function chroneraFromExcel(serial: number): Chronera {
+  return baseChronera(fromExcelSerialDate(serial));
+}
+
+/** Auto-detects Unix epoch unit (s / ms / us / ns) and returns a fluent `Chronera` instance. */
+export function chroneraFromUnixAuto(epoch: number | string): Chronera {
+  return baseChronera(parseUnixTimestampAuto(epoch).instant);
+}
+
+/**
+ * Root fluent Chronera factory enriched with flexible/Excel/Unix rescue constructors
+ * (while keeping internal subpath adapters isolated from flexible-parser bundle weight).
+ */
+export const chronera: ChroneraFactory = /*#__PURE__*/ Object.assign(
+  (input?: ChroneraInput): Chronera => baseChronera(input),
+  {
+    min: baseChronera.min,
+    max: baseChronera.max,
+    fromFlexible: chroneraFromFlexible,
+    fromExcel: chroneraFromExcel,
+    fromUnixAuto: chroneraFromUnixAuto,
+  },
+);
+
+export { Chronera };
+export type { ChroneraBaseFactory, ChroneraInput };
 export { createChronera } from "./create-chronera.js";
 
 export { parseRRule, rruleToString, rruleToHuman } from "./operations/rrule.js";
@@ -679,3 +737,16 @@ export {
   type QuotaResetOptions,
   type QuotaResetWindowResult,
 } from "./operations/billing-cycles.js";
+
+// v0.3.5 — Dashboard Date Range Presets & Period-over-Period Comparison
+export {
+  getDateRangePreset,
+  comparePeriod,
+  type DateRangePresetId,
+  type DateRangePresetOptions,
+  type ResolvedDateRangeWindow,
+  type DateRangePresetResult,
+  type PeriodComparisonMode,
+  type PeriodComparisonResult,
+  type CustomDateRangeInput,
+} from "./operations/date-range-presets.js";

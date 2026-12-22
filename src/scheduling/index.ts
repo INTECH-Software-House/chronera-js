@@ -125,3 +125,18 @@ export type {
   QuotaResetOptions,
   QuotaResetWindowResult,
 } from "../operations/billing-cycles.js";
+
+export {
+  getDateRangePreset,
+  comparePeriod,
+} from "../operations/date-range-presets.js";
+
+export type {
+  DateRangePresetId,
+  DateRangePresetOptions,
+  ResolvedDateRangeWindow,
+  DateRangePresetResult,
+  PeriodComparisonMode,
+  PeriodComparisonResult,
+  CustomDateRangeInput,
+} from "../operations/date-range-presets.js";

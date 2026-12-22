@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { chronera, type Chronera } from "../chronera.js";
 import { timeAgo, type TimeAgoOptions } from "../operations/relative-time.js";
 import {
@@ -7,17 +7,36 @@ import {
   type MonthGridResult,
 } from "../operations/calendar-grid.js";
 import { isBusinessHour } from "../operations/business-hours.js";
+import { isWeekend } from "../operations/business-days.js";
+import { isPublicHoliday } from "../operations/holidays.js";
+import {
+  diffInDays,
+  isAfter,
+  isBefore,
+  isSameDay,
+} from "../operations/convenience.js";
+import {
+  getDateRangePreset,
+  type DateRangePresetId,
+} from "../operations/date-range-presets.js";
 import {
   formatDurationClock,
   type DurationClockOptions,
 } from "../format/format-duration-clock.js";
 import {
   primitiveToInstant,
+  primitiveToLocalDate,
   resolvePrimitiveInput,
 } from "../operations/resolve-primitive.js";
 import { getNowDate } from "../runtime/clock.js";
 
-import type { DateOrCalendarDate, Instant } from "../public-types.js";
+import type { HolidayTarget } from "../holidays/types.js";
+import type {
+  DateOrCalendarDate,
+  Instant,
+  LocalDate,
+  TimeZoneId,
+} from "../public-types.js";
 
 export interface UseNowOptions {
   /** Refresh interval in milliseconds. Default: 1000 */
@@ -335,4 +354,216 @@ export function useElapsedTime(
   }, [startMs, enabled, intervalMs, clockOptions.format, clockOptions.locale]);
 
   return state;
+}
+
+export type DateRangeDateInput = LocalDate | Date | string;
+
+export interface UseDateRangeOptions {
+  readonly initialStart?: DateRangeDateInput | null;
+  readonly initialEnd?: DateRangeDateInput | null;
+  readonly initialPreset?: DateRangePresetId;
+  readonly minDate?: DateRangeDateInput;
+  readonly maxDate?: DateRangeDateInput;
+  readonly disableWeekends?: boolean;
+  readonly disabledHolidays?: HolidayTarget | readonly HolidayTarget[];
+  readonly timeZone?: TimeZoneId;
+  readonly weekStartsOn?: 1 | 7;
+  readonly now?: Instant | Date | LocalDate | string | number;
+}
+
+export interface UseDateRangeResult {
+  readonly start: LocalDate | null;
+  readonly end: LocalDate | null;
+  readonly activePreset: DateRangePresetId | null;
+  readonly isComplete: boolean;
+  readonly dayCount: number;
+  readonly selectDate: (date: DateRangeDateInput) => void;
+  readonly selectPreset: (preset: DateRangePresetId) => void;
+  readonly setRange: (
+    start: DateRangeDateInput | null,
+    end: DateRangeDateInput | null,
+  ) => void;
+  readonly isDisabled: (date: DateRangeDateInput) => boolean;
+  readonly isInRange: (date: DateRangeDateInput) => boolean;
+  readonly isStart: (date: DateRangeDateInput) => boolean;
+  readonly isEnd: (date: DateRangeDateInput) => boolean;
+  readonly reset: () => void;
+}
+
+function toOptLocalDate(
+  input: DateRangeDateInput | null | undefined,
+): LocalDate | null {
+  if (input === null || input === undefined) return null;
+  return primitiveToLocalDate(resolvePrimitiveInput(input));
+}
+
+/**
+ * Headless React hook for date range pickers with built-in dashboard presets,
+ * min/max bounds, weekend blocking, and statutory holiday validation.
+ */
+export function useDateRange(
+  options: Readonly<UseDateRangeOptions> = {},
+): UseDateRangeResult {
+  const minLd = useMemo(
+    () => toOptLocalDate(options.minDate),
+    [options.minDate],
+  );
+  const maxLd = useMemo(
+    () => toOptLocalDate(options.maxDate),
+    [options.maxDate],
+  );
+
+  const [range, setRangeState] = useState<{
+    readonly start: LocalDate | null;
+    readonly end: LocalDate | null;
+    readonly activePreset: DateRangePresetId | null;
+  }>(() => {
+    if (options.initialPreset) {
+      const presetRes = getDateRangePreset(options.initialPreset, {
+        ...(options.timeZone !== undefined
+          ? { timeZone: options.timeZone }
+          : {}),
+        ...(options.weekStartsOn !== undefined
+          ? { weekStartsOn: options.weekStartsOn }
+          : {}),
+        ...(options.now !== undefined ? { now: options.now } : {}),
+      });
+      return {
+        start: presetRes.startDate,
+        end: presetRes.endDate,
+        activePreset: options.initialPreset,
+      };
+    }
+    return {
+      start: toOptLocalDate(options.initialStart),
+      end: toOptLocalDate(options.initialEnd),
+      activePreset: null,
+    };
+  });
+
+  const isDisabled = useCallback(
+    (date: DateRangeDateInput): boolean => {
+      const ld = primitiveToLocalDate(resolvePrimitiveInput(date));
+      if (minLd && isBefore(ld, minLd)) return true;
+      if (maxLd && isAfter(ld, maxLd)) return true;
+      if (options.disableWeekends && isWeekend(ld)) return true;
+      if (
+        options.disabledHolidays &&
+        isPublicHoliday(ld, options.disabledHolidays)
+      ) {
+        return true;
+      }
+      return false;
+    },
+    [minLd, maxLd, options.disableWeekends, options.disabledHolidays],
+  );
+
+  const selectDate = useCallback(
+    (date: DateRangeDateInput): void => {
+      if (isDisabled(date)) return;
+      const ld = primitiveToLocalDate(resolvePrimitiveInput(date));
+      setRangeState((prev) => {
+        if (!prev.start || (prev.start && prev.end)) {
+          return { start: ld, end: null, activePreset: null };
+        }
+        if (isBefore(ld, prev.start)) {
+          return { start: ld, end: prev.start, activePreset: null };
+        }
+        return { start: prev.start, end: ld, activePreset: null };
+      });
+    },
+    [isDisabled],
+  );
+
+  const selectPreset = useCallback(
+    (preset: DateRangePresetId): void => {
+      const res = getDateRangePreset(preset, {
+        ...(options.timeZone !== undefined
+          ? { timeZone: options.timeZone }
+          : {}),
+        ...(options.weekStartsOn !== undefined
+          ? { weekStartsOn: options.weekStartsOn }
+          : {}),
+        ...(options.now !== undefined ? { now: options.now } : {}),
+      });
+      setRangeState({
+        start: res.startDate,
+        end: res.endDate,
+        activePreset: preset,
+      });
+    },
+    [options.timeZone, options.weekStartsOn, options.now],
+  );
+
+  const setRange = useCallback(
+    (
+      start: DateRangeDateInput | null,
+      end: DateRangeDateInput | null,
+    ): void => {
+      const s = toOptLocalDate(start);
+      const e = toOptLocalDate(end);
+      if (s && e && isAfter(s, e)) {
+        setRangeState({ start: e, end: s, activePreset: null });
+      } else {
+        setRangeState({ start: s, end: e, activePreset: null });
+      }
+    },
+    [],
+  );
+
+  const reset = useCallback((): void => {
+    setRangeState({ start: null, end: null, activePreset: null });
+  }, []);
+
+  const isStart = useCallback(
+    (date: DateRangeDateInput): boolean => {
+      if (!range.start) return false;
+      return isSameDay(
+        primitiveToLocalDate(resolvePrimitiveInput(date)),
+        range.start,
+      );
+    },
+    [range.start],
+  );
+
+  const isEnd = useCallback(
+    (date: DateRangeDateInput): boolean => {
+      if (!range.end) return false;
+      return isSameDay(
+        primitiveToLocalDate(resolvePrimitiveInput(date)),
+        range.end,
+      );
+    },
+    [range.end],
+  );
+
+  const isInRange = useCallback(
+    (date: DateRangeDateInput): boolean => {
+      if (!range.start) return false;
+      const ld = primitiveToLocalDate(resolvePrimitiveInput(date));
+      if (!range.end) return isSameDay(ld, range.start);
+      return !isBefore(ld, range.start) && !isAfter(ld, range.end);
+    },
+    [range.start, range.end],
+  );
+
+  const isComplete = range.start !== null && range.end !== null;
+  const dayCount =
+    range.start && range.end ? diffInDays(range.end, range.start) + 1 : 0;
+
+  return {
+    start: range.start,
+    end: range.end,
+    activePreset: range.activePreset,
+    isComplete,
+    dayCount,
+    selectDate,
+    selectPreset,
+    setRange,
+    isDisabled,
+    isInRange,
+    isStart,
+    isEnd,
+    reset,
+  };
 }

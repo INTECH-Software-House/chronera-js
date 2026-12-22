@@ -1,7 +1,7 @@
 import type { DateOrCalendarDate, LocalDate } from "../public-types.js";
 
 /**
- * Supported 15 country codes (ISO 3166-1 alpha-2).
+ * Supported 20 country codes (ISO 3166-1 alpha-2).
  */
 export type CountryCode =
   | "TH" // Thailand 🇹🇭
@@ -18,7 +18,12 @@ export type CountryCode =
   | "FR" // France 🇫🇷
   | "AU" // Australia 🇦🇺
   | "CN" // China 🇨🇳
-  | "HK"; // Hong Kong 🇭🇰
+  | "HK" // Hong Kong 🇭🇰
+  | "MY" // Malaysia 🇲🇾
+  | "ID" // Indonesia 🇮🇩
+  | "VN" // Vietnam 🇻🇳
+  | "PH" // Philippines 🇵🇭
+  | "KR"; // South Korea 🇰🇷
 
 /**
  * Substitution rule when a holiday falls on a weekend or statutory non-working day.
