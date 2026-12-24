@@ -176,7 +176,11 @@ describe("20 Countries National Public Holidays Suite", () => {
   });
 
   describe("🇨🇳 China (CN)", () => {
-    it("recognizes National Day Golden Week (Oct 1, 2, 3)", () => {
+    it("recognizes National Day Golden Week, Spring Festival, Qingming, Dragon Boat, and Mid-Autumn", () => {
+      expect(isPublicHoliday(createLocalDate(2026, 2, 17), "CN")).toBe(true); // CNY Day 1
+      expect(isPublicHoliday(createLocalDate(2026, 4, 5), "CN")).toBe(true); // Qingming
+      expect(isPublicHoliday(createLocalDate(2026, 6, 19), "CN")).toBe(true); // Dragon Boat
+      expect(isPublicHoliday(createLocalDate(2026, 9, 25), "CN")).toBe(true); // Mid-Autumn
       expect(isPublicHoliday(createLocalDate(2026, 10, 1), "CN")).toBe(true);
       expect(isPublicHoliday(createLocalDate(2026, 10, 2), "CN")).toBe(true);
       expect(isPublicHoliday(createLocalDate(2026, 10, 3), "CN")).toBe(true);
@@ -185,7 +189,13 @@ describe("20 Countries National Public Holidays Suite", () => {
   });
 
   describe("🇭🇰 Hong Kong (HK)", () => {
-    it("recognizes HKSAR Establishment Day (July 1) and National Day (Oct 1)", () => {
+    it("recognizes Lunar New Year, Ching Ming, Buddha's Birthday, Tuen Ng, Mid-Autumn+1, and Chung Yeung", () => {
+      expect(isPublicHoliday(createLocalDate(2026, 2, 17), "HK")).toBe(true); // Lunar New Year
+      expect(isPublicHoliday(createLocalDate(2026, 4, 5), "HK")).toBe(true); // Ching Ming
+      expect(isPublicHoliday(createLocalDate(2026, 5, 24), "HK")).toBe(true); // Buddha's Birthday
+      expect(isPublicHoliday(createLocalDate(2026, 6, 19), "HK")).toBe(true); // Tuen Ng
+      expect(isPublicHoliday(createLocalDate(2026, 9, 26), "HK")).toBe(true); // Day after Mid-Autumn
+      expect(isPublicHoliday(createLocalDate(2026, 10, 18), "HK")).toBe(true); // Chung Yeung
       expect(isPublicHoliday(createLocalDate(2026, 7, 1), "HK")).toBe(true);
       expect(isPublicHoliday(createLocalDate(2026, 10, 1), "HK")).toBe(true);
       expect(isPublicHoliday(createLocalDate(2026, 4, 3), "HK")).toBe(true); // Good Friday
@@ -193,7 +203,9 @@ describe("20 Countries National Public Holidays Suite", () => {
   });
 
   describe("🇲🇾 Malaysia (MY)", () => {
-    it("recognizes Merdeka Day (Aug 31), Malaysia Day (Sep 16), Agong's Birthday (1st Mon Jun), and Hijri Eids", () => {
+    it("recognizes Merdeka Day, Malaysia Day, Agong's Birthday, Chinese New Year, Wesak, and Hijri Eids", () => {
+      expect(isPublicHoliday(createLocalDate(2026, 2, 17), "MY")).toBe(true); // CNY Day 1
+      expect(isPublicHoliday(createLocalDate(2026, 5, 31), "MY")).toBe(true); // Wesak Day
       expect(isPublicHoliday(createLocalDate(2026, 8, 31), "MY")).toBe(true);
       expect(isPublicHoliday(createLocalDate(2026, 9, 16), "MY")).toBe(true);
       expect(isPublicHoliday(createLocalDate(2026, 6, 1), "MY")).toBe(true); // 1st Mon Jun 2026
@@ -205,7 +217,9 @@ describe("20 Countries National Public Holidays Suite", () => {
   });
 
   describe("🇮🇩 Indonesia (ID)", () => {
-    it("recognizes Independence Day (Aug 17), Pancasila Day (Jun 1), Good Friday, Ascension, and Idul Fitri", () => {
+    it("recognizes Independence Day, Pancasila, Imlek, Waisak, Good Friday, Ascension, and Idul Fitri", () => {
+      expect(isPublicHoliday(createLocalDate(2026, 2, 17), "ID")).toBe(true); // Imlek
+      expect(isPublicHoliday(createLocalDate(2026, 5, 31), "ID")).toBe(true); // Waisak
       expect(isPublicHoliday(createLocalDate(2026, 8, 17), "ID")).toBe(true);
       expect(isPublicHoliday(createLocalDate(2026, 6, 1), "ID")).toBe(true);
       expect(isPublicHoliday(createLocalDate(2026, 4, 3), "ID")).toBe(true); // Good Friday
@@ -216,7 +230,10 @@ describe("20 Countries National Public Holidays Suite", () => {
   });
 
   describe("🇻🇳 Vietnam (VN)", () => {
-    it("recognizes Reunification Day (Apr 30), Labour Day (May 1), and National Day (Sep 2-3 from 2021)", () => {
+    it("recognizes Tet Nguyen Dan (UTC+7), Hung Kings, Reunification Day, Labour Day, and National Day", () => {
+      expect(isPublicHoliday(createLocalDate(2026, 2, 16), "VN")).toBe(true); // Tet Eve
+      expect(isPublicHoliday(createLocalDate(2026, 2, 17), "VN")).toBe(true); // Tet Day 1
+      expect(isPublicHoliday(createLocalDate(2026, 4, 26), "VN")).toBe(true); // Hung Kings
       expect(isPublicHoliday(createLocalDate(2026, 4, 30), "VN")).toBe(true);
       expect(isPublicHoliday(createLocalDate(2026, 5, 1), "VN")).toBe(true);
       expect(isPublicHoliday(createLocalDate(2026, 9, 2), "VN")).toBe(true);
@@ -236,7 +253,11 @@ describe("20 Countries National Public Holidays Suite", () => {
   });
 
   describe("🇰🇷 South Korea (KR)", () => {
-    it("recognizes Independence Movement Day (Mar 1 + substitute Mon), Children's Day (May 5), Liberation Day (Aug 15), and Hangul Day (Oct 9)", () => {
+    it("recognizes Seollal, Buddha's Birthday, Chuseok, Independence Movement Day (+ substitute Mon), Children's Day, and Hangul Day", () => {
+      expect(isPublicHoliday(createLocalDate(2026, 2, 16), "KR")).toBe(true); // Seollal Eve
+      expect(isPublicHoliday(createLocalDate(2026, 2, 17), "KR")).toBe(true); // Seollal
+      expect(isPublicHoliday(createLocalDate(2026, 5, 24), "KR")).toBe(true); // Buddha's Birthday
+      expect(isPublicHoliday(createLocalDate(2026, 9, 25), "KR")).toBe(true); // Chuseok
       // 2026-03-01 is Sunday -> Monday Mar 2 observed substitute holiday
       expect(isPublicHoliday(createLocalDate(2026, 3, 1), "KR")).toBe(true);
       expect(isPublicHoliday(createLocalDate(2026, 3, 2), "KR")).toBe(true);

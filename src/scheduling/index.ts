@@ -140,3 +140,12 @@ export type {
   PeriodComparisonResult,
   CustomDateRangeInput,
 } from "../operations/date-range-presets.js";
+
+export { evaluateSla } from "../operations/sla-tracker.js";
+
+export type {
+  SlaTimestampInput,
+  SlaStatus,
+  EvaluateSlaOptions,
+  SlaEvaluationResult,
+} from "../operations/sla-tracker.js";

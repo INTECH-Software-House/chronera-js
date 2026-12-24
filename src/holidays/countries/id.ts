@@ -19,6 +19,14 @@ export const indonesiaHolidays: HolidayCalendar = {
       observed: "none",
     },
     {
+      type: "lunar",
+      id: "id-imlek",
+      lunarMonth: 1,
+      lunarDay: 1,
+      name: "Tahun Baru Imlek",
+      nameEn: "Chinese New Year (Imlek)",
+    },
+    {
       type: "easter",
       id: "id-good-friday",
       offsetDays: -2,
@@ -40,6 +48,14 @@ export const indonesiaHolidays: HolidayCalendar = {
       name: "Hari Buruh Internasional",
       nameEn: "International Labour Day",
       observed: "none",
+    },
+    {
+      type: "lunar",
+      id: "id-waisak",
+      lunarMonth: 4,
+      lunarDay: 15,
+      name: "Hari Raya Waisak",
+      nameEn: "Vesak Day (Waisak)",
     },
     {
       type: "fixed",

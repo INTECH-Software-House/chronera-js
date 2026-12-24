@@ -359,6 +359,8 @@ describe("package exports", () => {
     expect(typeof cjsRoot.formatDurationClock).toBe("function");
     expect(typeof cjsRoot.getDateRangePreset).toBe("function");
     expect(typeof cjsRoot.comparePeriod).toBe("function");
+    expect(typeof cjsRoot.evaluateSla).toBe("function");
+    expect(typeof cjsRoot.getEastAsianLunarDate).toBe("function");
     expect(typeof cjsRoot.chronera.fromFlexible).toBe("function");
     expect(cjsThai.thai.fiscalYear("2026-10-15").fiscalYearBE).toBe(2570);
     expect(cjsTemporal.temporal.toPlainDate("2026-10-29").toString()).toBe(
@@ -368,6 +370,8 @@ describe("package exports", () => {
     expect(typeof cjsAi.buildTemporalContext).toBe("function");
     expect(typeof cjsAi.getChroneraAnthropicTools).toBe("function");
     expect(typeof cjsAi.getChroneraMcpTools).toBe("function");
+    expect(typeof cjsAi.handleChroneraMcpRequest).toBe("function");
+    expect(typeof cjsAi.createChroneraMcpHandler).toBe("function");
     expect(typeof cjsPrisma.toPrismaDate).toBe("function");
   });
 
@@ -377,6 +381,7 @@ describe("package exports", () => {
     const PrismaExports = await import("../../dist/prisma/index.js");
     const ReactExports = await import("../../dist/react/index.js");
     const SchedulingExports = await import("../../dist/scheduling/index.js");
+    const HolidaysExports = await import("../../dist/holidays/index.js");
 
     expect(typeof NanoExports.nano).toBe("function");
     expect(typeof NanoExports.parseIsoDate).toBe("function");
@@ -384,9 +389,14 @@ describe("package exports", () => {
     expect(typeof AiExports.getChroneraAiTools).toBe("function");
     expect(typeof AiExports.getChroneraAnthropicTools).toBe("function");
     expect(typeof AiExports.getChroneraMcpTools).toBe("function");
+    expect(typeof AiExports.handleChroneraMcpRequest).toBe("function");
+    expect(typeof AiExports.createChroneraMcpHandler).toBe("function");
     expect(typeof PrismaExports.createChroneraPrismaExtension).toBe("function");
     expect(typeof ReactExports.useDateRange).toBe("function");
     expect(typeof SchedulingExports.getDateRangePreset).toBe("function");
     expect(typeof SchedulingExports.comparePeriod).toBe("function");
+    expect(typeof SchedulingExports.evaluateSla).toBe("function");
+    expect(typeof HolidaysExports.getEastAsianLunarDate).toBe("function");
+    expect(typeof HolidaysExports.getEastAsianSolarTermDate).toBe("function");
   });
 });

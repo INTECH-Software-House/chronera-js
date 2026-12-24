@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.6] - 2026-12-24
+
+### Added
+
+- **Astronomical East Asian Lunisolar Engine (`src/core/chinese-lunar.ts`) & 8-Country APAC Holiday Upgrade**:
+  - Introduces pure, zero-dependency astronomical lunisolar math (`getEastAsianLunarDate`, `getEastAsianSolarTermDate`, `getEastAsianLunarYearMonths` exported from root and `@intech-software/chronera/holidays`) implementing Meeus Ch. 25 apparent solar longitude, Ch. 49 true new moons, Espenak & Meeus Delta-T polynomials, and the official GB/T 33661 no-major-solar-term leap-month rule across `UTC+7` (Vietnam), `UTC+8` (CN/HK/TW/SG/MY/ID), and `UTC+9` (KR) — accurately resolving meridian-sensitive splits such as the `2030` Tết (`2030-02-02`) vs CNY/Seollal (`2030-02-03`) boundary and `2027-02-06` `23:56 CST` CNY.
+  - Introduces `LunarHolidayRule` (`type: "lunar"`) and `SolarTermHolidayRule` (`type: "solar-term"`) in `src/holidays/rules/lunar-rule.ts` with full weekend observed-roll & collision cascade support.
+  - Upgrades **8 APAC statutory calendars (`CN`, `HK`, `TW`, `SG`, `MY`, `ID`, `VN`, `KR`)** with authentic movable lunisolar and solar-term holidays: Chinese New Year / Tết / Seollal, Qingming (`15°`), Dragon Boat, Mid-Autumn / Chuseok, Vesak (SG/MY/ID), Buddha's Birthday (HK/KR), Hung Kings' Commemoration (VN), and Chung Yeung (HK).
+- **Enterprise SLA Deadline & Pause-Aware Tracker (`src/operations/sla-tracker.ts`, `/scheduling`, root)**:
+  - Introduces `evaluateSla()` calculating working-time deadlines, elapsed/remaining/paused/breached milliseconds, percent consumed, and `"on-track" | "at-risk" | "breached" | "met"` status while honoring custom working shifts, weekends, 20-country statutory/bank holidays, and customer-pending `pausedIntervals` (crediting only working time paused).
+- **Universal Zero-Dependency MCP JSON-RPC 2.0 Handler & 7th AI Tool (`@intech-software/chronera/ai`)**:
+  - Adds `chronera_evaluate_sla` to `getChroneraAiTools()`, `getChroneraAnthropicTools()`, `getChroneraMcpTools()`, and `executeChroneraToolCall()` (now 7 deterministic AI tools).
+  - Adds `handleChroneraMcpRequest()` and `createChroneraMcpHandler()` implementing Model Context Protocol JSON-RPC 2.0 (`initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`, and standard `-32600` / `-32601` / `-32602` error envelopes) with zero dependencies across Next.js Route Handlers, Cloudflare Workers, Hono, Express, Bun, and browsers.
+- **Live Workbench 20-Country APAC Inspector (`docs/`)**:
+  - Upgraded the Swiss Horology Interactive Workbench (`v0.3.6`) with a 20-country holiday & East Asian lunisolar telemetry selector in Tab 02 and live `evaluateSla` + MCP JSON-RPC 2.0 recipes in Tab 04.
+
+### Fixed & Verified
+
+- **High Severity Security Alert Remediation (`pnpm-workspace.yaml`)**:
+  - Resolved Dependabot High alert `GHSA-mc5p-3gj7-h877` (`es-toolkit >= 1.26.0 < 1.53.1` via `@commitlint/cli`) using `pnpm` override `>=1.53.1`, returning `pnpm audit --audit-level=low` to `0 vulnerabilities`.
+- **Full Adapter & Subpath V8 Coverage Hardening (`tests/unit/adapters-full-coverage.test.ts`, `tests/unit/core/chinese-lunar.test.ts`, `tests/unit/operations/sla-tracker.test.ts`, `tests/unit/ai/ai.test.ts`)**:
+  - Closed remaining V8 coverage gaps across `src/standard`, `src/testing`, `src/zod`, `src/core/chinese-lunar.ts`, `src/operations/sla-tracker.ts` (`100%` Stmts/Branch/Funcs/Lines), and `src/ai`, raising real unmasked coverage to `92.3%+` Statements, `85.8%+` Branches, `95.3%+` Functions, and `93.1%+` Lines across `117` test files (`907` tests).
+
 ## [0.3.5] - 2026-12-22
 
 ### Added

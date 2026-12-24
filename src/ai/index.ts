@@ -24,6 +24,7 @@ import {
   type PeriodComparisonMode,
 } from "../operations/date-range-presets.js";
 import { getAvailableSlots } from "../operations/booking-slots.js";
+import { evaluateSla } from "../operations/sla-tracker.js";
 import {
   getPublicHolidays,
   isBankHoliday,
@@ -409,6 +410,57 @@ export function getChroneraAiTools(
         },
       },
     },
+    {
+      type: "function",
+      function: {
+        name: "chronera_evaluate_sla",
+        description:
+          "Evaluate an SLA ticket/order deadline and status ('on-track', 'at-risk', 'breached', 'met') honoring working shifts, weekends, 20-country statutory holidays, and paused customer-pending intervals.",
+        parameters: {
+          type: "object",
+          properties: {
+            openedAt: {
+              type: "string",
+              description: "ISO timestamp when SLA started.",
+            },
+            targetBusinessHours: {
+              type: "number",
+              description: "Target SLA budget in business hours.",
+            },
+            timeZone: {
+              type: "string",
+              description: "IANA time zone (e.g. 'Asia/Bangkok', 'UTC').",
+            },
+            country: {
+              type: "string",
+              description:
+                "Holiday country code (e.g. 'TH', 'SG', 'MY', 'US').",
+            },
+            now: {
+              type: "string",
+              description: "Optional evaluation ISO timestamp.",
+            },
+            resolvedAt: {
+              type: "string",
+              description: "Optional completion ISO timestamp.",
+            },
+            pausedIntervals: {
+              type: "array",
+              description: "Optional paused { start, end } ISO intervals.",
+              items: {
+                type: "object",
+                properties: {
+                  start: { type: "string" },
+                  end: { type: "string" },
+                },
+                required: ["start", "end"],
+              },
+            },
+          },
+          required: ["openedAt", "targetBusinessHours"],
+        },
+      },
+    },
   ];
 
   if (options.includeThaiTools ?? true) {
@@ -643,6 +695,51 @@ export function executeChroneraToolCall(
           : {}),
       };
     }
+    case "chronera_evaluate_sla": {
+      const openedAt = String(args["openedAt"] ?? "");
+      const targetBusinessHours = Number(args["targetBusinessHours"] ?? 8);
+      const timeZone =
+        typeof args["timeZone"] === "string" ? args["timeZone"] : "UTC";
+      const country =
+        typeof args["country"] === "string" ? args["country"] : undefined;
+      const now =
+        typeof args["now"] === "string" || typeof args["now"] === "number"
+          ? args["now"]
+          : undefined;
+      const resolvedAt =
+        typeof args["resolvedAt"] === "string" ||
+        typeof args["resolvedAt"] === "number"
+          ? args["resolvedAt"]
+          : undefined;
+      const pausedIntervals = Array.isArray(args["pausedIntervals"])
+        ? (args["pausedIntervals"] as readonly {
+            readonly start: string;
+            readonly end: string;
+          }[])
+        : undefined;
+      const sla = evaluateSla({
+        openedAt,
+        targetBusinessHours,
+        schedule: {
+          timeZone,
+          ...(country ? { country } : {}),
+        },
+        ...(now !== undefined ? { now } : {}),
+        ...(resolvedAt !== undefined ? { resolvedAt } : {}),
+        ...(pausedIntervals !== undefined ? { pausedIntervals } : {}),
+      });
+      return {
+        status: sla.status,
+        deadlineIso: sla.deadlineIso,
+        targetBusinessMs: sla.targetBusinessMs,
+        elapsedBusinessMs: sla.elapsedBusinessMs,
+        remainingBusinessMs: sla.remainingBusinessMs,
+        pausedBusinessMs: sla.pausedBusinessMs,
+        breachedByMs: sla.breachedByMs,
+        percentConsumed: sla.percentConsumed,
+        isPaused: sla.isPaused,
+      };
+    }
     case "chronera_thai_compliance": {
       const op = String(args["operation"] ?? "fiscal_year");
       const year = typeof args["year"] === "number" ? args["year"] : 2026;
@@ -672,4 +769,166 @@ export function executeChroneraToolCall(
         `Unknown Chronera AI tool: "${toolName}".`,
       );
   }
+}
+
+export interface JsonRpcRequest {
+  readonly jsonrpc: "2.0";
+  readonly id?: string | number | null;
+  readonly method: string;
+  readonly params?: Record<string, unknown>;
+}
+
+export interface JsonRpcErrorObject {
+  readonly code: number;
+  readonly message: string;
+  readonly data?: unknown;
+}
+
+export interface JsonRpcResponse {
+  readonly jsonrpc: "2.0";
+  readonly id: string | number | null;
+  readonly result?: unknown;
+  readonly error?: JsonRpcErrorObject;
+}
+
+export interface ChroneraMcpServerOptions extends ChroneraAiToolsOptions {
+  /** Custom server name reported in MCP `initialize`. Defaults to `"chronera-mcp"`. */
+  readonly serverName?: string;
+  /** Custom server version reported in MCP `initialize`. Defaults to `"0.3.6"`. */
+  readonly serverVersion?: string;
+  /** Protocol version echoed on `initialize`. Defaults to `"2025-03-26"`. */
+  readonly protocolVersion?: string;
+}
+
+/**
+ * Universal, zero-dependency Model Context Protocol (MCP) JSON-RPC 2.0 request handler.
+ * Works identically inside Next.js Route Handlers, Cloudflare Workers, Hono, Express, Bun, and browsers.
+ * Returns `null` for JSON-RPC notifications (such as `notifications/initialized`) that require no response.
+ */
+export function handleChroneraMcpRequest(
+  payload: unknown,
+  options: Readonly<ChroneraMcpServerOptions> = {},
+): JsonRpcResponse | null {
+  if (
+    typeof payload !== "object" ||
+    payload === null ||
+    (payload as { jsonrpc?: unknown }).jsonrpc !== "2.0" ||
+    typeof (payload as { method?: unknown }).method !== "string"
+  ) {
+    return {
+      jsonrpc: "2.0",
+      id: null,
+      error: {
+        code: -32600,
+        message: "Invalid Request: expected JSON-RPC 2.0 object with method.",
+      },
+    };
+  }
+
+  const req = payload as JsonRpcRequest;
+  const hasId = "id" in req && req.id !== undefined;
+  const id = hasId ? (req.id ?? null) : null;
+
+  if (req.method === "notifications/initialized" || !hasId) {
+    if (
+      req.method === "notifications/initialized" ||
+      req.method.startsWith("notifications/")
+    ) {
+      return null;
+    }
+  }
+
+  switch (req.method) {
+    case "initialize":
+      return {
+        jsonrpc: "2.0",
+        id,
+        result: {
+          protocolVersion: options.protocolVersion ?? "2025-03-26",
+          capabilities: {
+            tools: {},
+          },
+          serverInfo: {
+            name: options.serverName ?? "chronera-mcp",
+            version: options.serverVersion ?? "0.3.6",
+          },
+        },
+      };
+    case "ping":
+      return {
+        jsonrpc: "2.0",
+        id,
+        result: {},
+      };
+    case "tools/list":
+      return {
+        jsonrpc: "2.0",
+        id,
+        result: {
+          tools: getChroneraMcpTools(options),
+        },
+      };
+    case "tools/call": {
+      const params = req.params;
+      if (
+        typeof params !== "object" ||
+        params === null ||
+        typeof params["name"] !== "string"
+      ) {
+        return {
+          jsonrpc: "2.0",
+          id,
+          error: {
+            code: -32602,
+            message: "Invalid params: tools/call requires string 'name'.",
+          },
+        };
+      }
+      const toolName = params["name"];
+      const toolArgs =
+        typeof params["arguments"] === "object" && params["arguments"] !== null
+          ? (params["arguments"] as Record<string, unknown>)
+          : {};
+      try {
+        const output = executeChroneraToolCall(toolName, toolArgs);
+        return {
+          jsonrpc: "2.0",
+          id,
+          result: {
+            content: [{ type: "text", text: JSON.stringify(output) }],
+            isError: false,
+          },
+        };
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : "Tool execution failed.";
+        return {
+          jsonrpc: "2.0",
+          id,
+          result: {
+            content: [{ type: "text", text: message }],
+            isError: true,
+          },
+        };
+      }
+    }
+    default:
+      return {
+        jsonrpc: "2.0",
+        id,
+        error: {
+          code: -32601,
+          message: `Method not found: "${req.method}".`,
+        },
+      };
+  }
+}
+
+/**
+ * Creates a reusable universal MCP JSON-RPC 2.0 handler pre-bound with `options`.
+ */
+export function createChroneraMcpHandler(
+  options: Readonly<ChroneraMcpServerOptions> = {},
+): (payload: unknown) => JsonRpcResponse | null {
+  return (payload: unknown) => handleChroneraMcpRequest(payload, options);
 }

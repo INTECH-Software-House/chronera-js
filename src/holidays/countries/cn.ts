@@ -1,8 +1,8 @@
 import type { HolidayCalendar } from "../types.js";
 
 /**
- * Statutory Solar Public Holidays for the People's Republic of China 🇨🇳
- * 中华人民共和国法定节假日 (公历固定假期).
+ * Statutory Public Holidays for the People's Republic of China 🇨🇳
+ * 中华人民共和国法定节假日 (Solar + Astronomical Lunisolar Spring Festival, Qingming, Dragon Boat & Mid-Autumn).
  */
 export const chinaHolidays: HolidayCalendar = {
   country: "CN",
@@ -19,6 +19,22 @@ export const chinaHolidays: HolidayCalendar = {
       observed: "weekend-to-monday",
     },
     {
+      type: "lunar",
+      id: "cn-spring-festival",
+      lunarMonth: 1,
+      lunarDay: 1,
+      durationDays: 3,
+      name: "春节",
+      nameEn: "Chinese New Year (Spring Festival)",
+    },
+    {
+      type: "solar-term",
+      id: "cn-qingming",
+      longitudeDegrees: 15,
+      name: "清明节",
+      nameEn: "Qingming Festival (Tomb-Sweeping Day)",
+    },
+    {
       type: "fixed",
       id: "cn-labor-day",
       month: 5,
@@ -26,6 +42,22 @@ export const chinaHolidays: HolidayCalendar = {
       name: "劳动节",
       nameEn: "International Labour Day",
       observed: "weekend-to-monday",
+    },
+    {
+      type: "lunar",
+      id: "cn-dragon-boat",
+      lunarMonth: 5,
+      lunarDay: 5,
+      name: "端午节",
+      nameEn: "Dragon Boat Festival",
+    },
+    {
+      type: "lunar",
+      id: "cn-mid-autumn",
+      lunarMonth: 8,
+      lunarDay: 15,
+      name: "中秋节",
+      nameEn: "Mid-Autumn Festival",
     },
     {
       type: "fixed",

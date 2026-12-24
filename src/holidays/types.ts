@@ -96,6 +96,41 @@ export interface HijriHolidayRule {
 }
 
 /**
+ * East Asian Lunisolar holiday rule evaluated astronomically via Meeus New Moon + Solar Terms.
+ * Covers Chinese New Year, Tết Nguyên Đán (UTC+7), Seollal / Chuseok (UTC+9), Mid-Autumn,
+ * Dragon Boat, Vesak, Buddha's Birthday, Hung Kings' Day, and Chung Yeung.
+ */
+export interface LunarHolidayRule {
+  readonly type: "lunar";
+  readonly id: string;
+  readonly lunarMonth: number; // 1-12 (regular non-leap month)
+  readonly lunarDay: number; // 1-30
+  readonly offsetDays?: number; // e.g. -1 for Lunar New Year's Eve, +1 for Day after Mid-Autumn
+  readonly durationDays?: number; // default 1
+  readonly utcOffsetHours?: 7 | 8 | 9; // default 8 (Beijing/HK/TW/SG/MY/ID)
+  readonly observed?: ObservedRollRule;
+  readonly name: string;
+  readonly nameEn: string;
+  readonly validFromYear?: number;
+  readonly validUntilYear?: number;
+}
+
+/**
+ * East Asian astronomical solar term holiday rule (e.g., Qingming Festival at 15° ecliptic longitude).
+ */
+export interface SolarTermHolidayRule {
+  readonly type: "solar-term";
+  readonly id: string;
+  readonly longitudeDegrees: number; // e.g. 15 = Qingming
+  readonly utcOffsetHours?: 7 | 8 | 9; // default 8
+  readonly observed?: ObservedRollRule;
+  readonly name: string;
+  readonly nameEn: string;
+  readonly validFromYear?: number;
+  readonly validUntilYear?: number;
+}
+
+/**
  * Dynamic custom rule for arbitrary mathematical or cultural evaluations.
  */
 export interface CustomHolidayRule {
@@ -111,6 +146,8 @@ export type HolidayRule =
   | FloatingHolidayRule
   | EasterHolidayRule
   | HijriHolidayRule
+  | LunarHolidayRule
+  | SolarTermHolidayRule
   | CustomHolidayRule;
 
 /**

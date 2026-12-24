@@ -1,8 +1,8 @@
 import type { HolidayCalendar } from "../types.js";
 
 /**
- * Statutory Solar Public Holidays for South Korea 🇰🇷
- * Act on Public Holidays (공휴일에 관한 법률) with substitute holiday (대체공휴일) substitution.
+ * Statutory Public Holidays for South Korea 🇰🇷
+ * Act on Public Holidays (공휴일에 관한 법률): Solar + UTC+9 Lunisolar Seollal, Buddha's Birthday & Chuseok.
  */
 export const southKoreaHolidays: HolidayCalendar = {
   country: "KR",
@@ -19,6 +19,18 @@ export const southKoreaHolidays: HolidayCalendar = {
       observed: "none",
     },
     {
+      type: "lunar",
+      id: "kr-seollal",
+      lunarMonth: 1,
+      lunarDay: 1,
+      offsetDays: -1,
+      durationDays: 3,
+      utcOffsetHours: 9,
+      observed: "sunday-to-monday",
+      name: "설날",
+      nameEn: "Seollal (Korean Lunar New Year)",
+    },
+    {
       type: "fixed",
       id: "kr-independence-movement-day",
       month: 3,
@@ -26,6 +38,16 @@ export const southKoreaHolidays: HolidayCalendar = {
       name: "삼일절",
       nameEn: "Independence Movement Day",
       observed: "weekend-to-monday",
+    },
+    {
+      type: "lunar",
+      id: "kr-buddha-birthday",
+      lunarMonth: 4,
+      lunarDay: 8,
+      utcOffsetHours: 9,
+      observed: "weekend-to-monday",
+      name: "부처님 오신 날",
+      nameEn: "Buddha's Birthday",
     },
     {
       type: "fixed",
@@ -53,6 +75,18 @@ export const southKoreaHolidays: HolidayCalendar = {
       name: "광복절",
       nameEn: "Liberation Day",
       observed: "weekend-to-monday",
+    },
+    {
+      type: "lunar",
+      id: "kr-chuseok",
+      lunarMonth: 8,
+      lunarDay: 15,
+      offsetDays: -1,
+      durationDays: 3,
+      utcOffsetHours: 9,
+      observed: "sunday-to-monday",
+      name: "추석",
+      nameEn: "Chuseok (Korean Harvest Festival)",
     },
     {
       type: "fixed",

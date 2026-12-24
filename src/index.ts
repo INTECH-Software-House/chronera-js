@@ -750,3 +750,20 @@ export {
   type PeriodComparisonResult,
   type CustomDateRangeInput,
 } from "./operations/date-range-presets.js";
+
+// v0.3.6 — Enterprise SLA Engine & East Asian Lunisolar Astronomy
+export {
+  evaluateSla,
+  type SlaTimestampInput,
+  type SlaStatus,
+  type EvaluateSlaOptions,
+  type SlaEvaluationResult,
+} from "./operations/sla-tracker.js";
+
+export {
+  getEastAsianLunarDate,
+  getEastAsianSolarTermDate,
+  getEastAsianLunarYearMonths,
+  type EastAsianLunarOffsetHours,
+  type EastAsianLunarMonthInfo,
+} from "./core/chinese-lunar.js";

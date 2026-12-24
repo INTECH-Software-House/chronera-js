@@ -44,7 +44,29 @@ import {
   toSqlTimestamp,
 } from "../../src/drizzle/index.js";
 import { thai } from "../../src/thai/index.js";
-import { withMockTime } from "../../src/testing/index.js";
+import {
+  advanceSystemTimeBy,
+  getSystemTime,
+  isSystemTimeMocked,
+  mockBusinessDay,
+  mockDateRange,
+  mockHoliday,
+  restoreSystemTime,
+  setSystemTime,
+  withMockTime,
+} from "../../src/testing/index.js";
+import {
+  standardChronera,
+  standardInstant,
+  standardLocalDate,
+  standardZonedDateTime,
+} from "../../src/standard/index.js";
+import {
+  zChronera,
+  zInstant,
+  zLocalDate,
+  zZonedDateTime,
+} from "../../src/zod/index.js";
 
 describe("Full Adapter & Subpath Coverage (Valibot, ArkType, Drizzle, Thai)", () => {
   it("covers Valibot v1.6 pipes, transforms, actions, and primitive schemas", () => {
@@ -251,5 +273,148 @@ describe("Full Adapter & Subpath Coverage (Valibot, ArkType, Drizzle, Thai)", ()
       "๒๕๖๙",
     );
     expect(thai.formatSlashDate("2026-10-29")).toContain("2569");
+  });
+
+  it("covers Standard Schema v1 (~standard) factories, pass-through, and error branches", () => {
+    const sC = standardChronera({
+      min: "2026-01-01",
+      businessDay: "TH",
+      invalidMessage: "custom invalid",
+    });
+    expect(sC["~standard"].version).toBe(1);
+    expect(sC["~standard"].vendor).toBe("chronera");
+
+    const okStr = sC["~standard"].validate("2026-10-29");
+    expect("value" in okStr && okStr.value.toString()).toBe("2026-10-29");
+
+    const inst = chronera("2026-10-29");
+    const okInst = sC["~standard"].validate(inst);
+    expect("value" in okInst && okInst.value).toBe(inst);
+
+    const nullRes = sC["~standard"].validate(null);
+    expect("issues" in nullRes && nullRes.issues?.[0]?.message).toBe(
+      "custom invalid",
+    );
+
+    const badRes = sC["~standard"].validate("not-a-date");
+    expect("issues" in badRes && badRes.issues?.[0]?.message).toBe(
+      "custom invalid",
+    );
+
+    const holidayRes = sC["~standard"].validate("2026-04-13");
+    expect("issues" in holidayRes && holidayRes.issues!.length).toBeGreaterThan(
+      0,
+    );
+
+    const sLd = standardLocalDate();
+    expect("issues" in sLd["~standard"].validate(undefined)).toBe(true);
+    expect("issues" in sLd["~standard"].validate("bad-date")).toBe(true);
+    const ldOk = sLd["~standard"].validate("2026-10-29");
+    expect("value" in ldOk && ldOk.value).toEqual(localDate(2026, 10, 29));
+
+    const sInst = standardInstant();
+    const instOk = sInst["~standard"].validate("2026-10-29T00:00:00Z");
+    expect("value" in instOk && instOk.value.kind).toBe("instant");
+
+    const sZdtDefault = standardZonedDateTime();
+    const zdtUtc = sZdtDefault["~standard"].validate("2026-10-29T00:00:00Z");
+    expect("value" in zdtUtc && zdtUtc.value.timeZone).toBe("UTC");
+
+    const sZdtBkk = standardZonedDateTime("Asia/Bangkok");
+    const zdtBkk = sZdtBkk["~standard"].validate("2026-10-29T00:00:00Z");
+    expect("value" in zdtBkk && zdtBkk.value.timeZone).toBe("Asia/Bangkok");
+  });
+
+  it("covers Testing subpath mock clock, async/sync/error withMockTime, and mock generators", async () => {
+    expect(isSystemTimeMocked()).toBe(false);
+    setSystemTime("2026-06-15T10:00:00Z");
+    expect(isSystemTimeMocked()).toBe(true);
+    expect(getSystemTime().toISOString()).toBe("2026-06-15T10:00:00.000Z");
+
+    advanceSystemTimeBy(3_600_000);
+    expect(getSystemTime().toISOString()).toBe("2026-06-15T11:00:00.000Z");
+
+    restoreSystemTime();
+    expect(isSystemTimeMocked()).toBe(false);
+
+    const asyncVal = await withMockTime("2026-07-01T00:00:00Z", async () => {
+      await Promise.resolve();
+      return getSystemTime().toISOString();
+    });
+    expect(asyncVal).toBe("2026-07-01T00:00:00.000Z");
+    expect(isSystemTimeMocked()).toBe(false);
+
+    expect(() =>
+      withMockTime("2026-07-02T00:00:00Z", () => {
+        throw new Error("boom");
+      }),
+    ).toThrow("boom");
+    expect(isSystemTimeMocked()).toBe(false);
+
+    const bizDefault = mockBusinessDay();
+    expect(bizDefault.isBusinessDay("TH")).toBe(true);
+    const bizSg = mockBusinessDay({ country: "SG", year: 2026, startMonth: 2 });
+    expect(bizSg.isBusinessDay("SG")).toBe(true);
+
+    const holDefault = mockHoliday();
+    expect(holDefault.country).toBe("TH");
+    expect(holDefault.date.isPublicHoliday("TH")).toBe(true);
+    const holKr = mockHoliday({ country: "KR", year: 2026 });
+    expect(holKr.country).toBe("KR");
+    expect(holKr.date.isPublicHoliday("KR")).toBe(true);
+
+    const rangeDefault = mockDateRange();
+    expect(rangeDefault).toHaveLength(7);
+    expect(rangeDefault[0]!.toString()).toBe("2026-10-01");
+
+    const rangeCustom = mockDateRange({
+      start: "2026-01-01",
+      count: 3,
+      stepDays: 2,
+    });
+    expect(rangeCustom.map((d) => d.toString())).toEqual([
+      "2026-01-01",
+      "2026-01-03",
+      "2026-01-05",
+    ]);
+  });
+
+  it("covers Zod v3/v4 schemas across all 4 factories, pass-through, and custom/default errors", () => {
+    const zc = zChronera({
+      min: "2026-01-01",
+      businessDay: "TH",
+      invalidMessage: "bad zod date",
+    });
+    expect(zc.safeParse("2026-10-29").success).toBe(true);
+    expect(zc.safeParse(chronera("2026-10-29")).success).toBe(true);
+
+    const zcNull = zc.safeParse(null);
+    expect(zcNull.success).toBe(false);
+    const zcBad = zc.safeParse("not-a-date");
+    expect(zcBad.success).toBe(false);
+    const zcHol = zc.safeParse("2026-04-13");
+    expect(zcHol.success).toBe(false);
+
+    const zcDefault = zChronera();
+    expect(zcDefault.safeParse(undefined).success).toBe(false);
+    expect(zcDefault.safeParse("not-a-date").success).toBe(false);
+
+    const zld = zLocalDate({ min: "2026-06-01" });
+    expect(zld.parse("2026-10-29")).toEqual(localDate(2026, 10, 29));
+    expect(zld.safeParse(null).success).toBe(false);
+    expect(zld.safeParse("not-a-date").success).toBe(false);
+    expect(zld.safeParse("2026-01-01").success).toBe(false);
+
+    const zldCustom = zLocalDate({ invalidMessage: "bad ld" });
+    expect(zldCustom.safeParse("not-a-date").success).toBe(false);
+
+    const zi = zInstant();
+    expect(zi.parse("2026-10-29T00:00:00Z").kind).toBe("instant");
+
+    const zzUtc = zZonedDateTime();
+    expect(zzUtc.parse("2026-10-29T00:00:00Z").timeZone).toBe("UTC");
+
+    const zzBkk = zZonedDateTime("Asia/Bangkok");
+    expect(zzBkk.parse("2026-10-29T00:00:00Z").timeZone).toBe("Asia/Bangkok");
   });
 });

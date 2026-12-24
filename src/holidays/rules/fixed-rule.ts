@@ -2,17 +2,21 @@ import { createLocalDate } from "../../core/local-date.js";
 import { getIsoDayOfWeek } from "../../core/iso-week.js";
 import { addDays, getAbsoluteDay } from "../../operations/convenience.js";
 
-import type { FixedHolidayRule, PublicHoliday, CountryCode } from "../types.js";
+import type {
+  FixedHolidayRule,
+  ObservedRollRule,
+  PublicHoliday,
+  CountryCode,
+} from "../types.js";
 import type { LocalDate } from "../../public-types.js";
 
 /**
  * Applies legal substitution roll rules when a holiday lands on a weekend.
  */
-function applyObservedRoll(
+export function applyObservedRoll(
   date: LocalDate,
-  rule: FixedHolidayRule,
+  roll: ObservedRollRule = "none",
 ): LocalDate | null {
-  const roll = rule.observed ?? "none";
   if (roll === "none") {
     return null;
   }
@@ -69,7 +73,7 @@ export function evaluateFixedRule(
   ];
 
   if (includeObserved) {
-    const observedDate = applyObservedRoll(originalDate, rule);
+    const observedDate = applyObservedRoll(originalDate, rule.observed);
     if (observedDate) {
       results.push({
         id: `${rule.id}-observed`,

@@ -3,10 +3,12 @@ import { instantFromEpochMilliseconds } from "../../../src/core/instant.js";
 import { ChroneraError } from "../../../src/errors/errors.js";
 import {
   buildTemporalContext,
+  createChroneraMcpHandler,
   executeChroneraToolCall,
   getChroneraAiTools,
   getChroneraAnthropicTools,
   getChroneraMcpTools,
+  handleChroneraMcpRequest,
 } from "../../../src/ai/index.js";
 
 describe("AI Agent Temporal Grounding & Tool Calling", () => {
@@ -90,27 +92,28 @@ describe("AI Agent Temporal Grounding & Tool Calling", () => {
     );
   });
 
-  it("getChroneraAiTools, Anthropic, and MCP formatters declare 6 tools (5 without Thai)", () => {
+  it("getChroneraAiTools, Anthropic, and MCP formatters declare 7 tools (6 without Thai)", () => {
     const allTools = getChroneraAiTools();
-    expect(allTools).toHaveLength(6);
+    expect(allTools).toHaveLength(7);
     expect(allTools.map((t) => t.function.name)).toEqual([
       "chronera_parse_date",
       "chronera_business_day",
       "chronera_find_available_slots",
       "chronera_date_range_preset",
       "chronera_convert_calendar",
+      "chronera_evaluate_sla",
       "chronera_thai_compliance",
     ]);
 
     const coreOnly = getChroneraAiTools({ includeThaiTools: false });
-    expect(coreOnly).toHaveLength(5);
+    expect(coreOnly).toHaveLength(6);
 
     const anthropicTools = getChroneraAnthropicTools();
-    expect(anthropicTools).toHaveLength(6);
+    expect(anthropicTools).toHaveLength(7);
     expect(anthropicTools[0]!.input_schema).toHaveProperty("type", "object");
 
     const mcpTools = getChroneraMcpTools({ includeThaiTools: false });
-    expect(mcpTools).toHaveLength(5);
+    expect(mcpTools).toHaveLength(6);
     expect(mcpTools[0]!.inputSchema).toHaveProperty("type", "object");
   });
 
@@ -258,8 +261,138 @@ describe("AI Agent Temporal Grounding & Tool Calling", () => {
       }),
     ).toThrow(ChroneraError);
 
+    const slaPaused = executeChroneraToolCall("chronera_evaluate_sla", {
+      openedAt: "2026-06-15T09:00:00Z",
+      targetBusinessHours: 8,
+      timeZone: "UTC",
+      country: "SG",
+      now: "2026-06-15T13:00:00Z",
+      pausedIntervals: [
+        { start: "2026-06-15T10:00:00Z", end: "2026-06-15T12:00:00Z" },
+      ],
+    }) as {
+      status: string;
+      elapsedBusinessMs: number;
+      pausedBusinessMs: number;
+      isPaused: boolean;
+    };
+    expect(slaPaused.status).toBe("on-track");
+    expect(slaPaused.elapsedBusinessMs).toBe(2 * 3_600_000);
+    expect(slaPaused.pausedBusinessMs).toBe(2 * 3_600_000);
+    expect(slaPaused.isPaused).toBe(false);
+
+    const slaMet = executeChroneraToolCall("chronera_evaluate_sla", {
+      openedAt: "2026-06-15T09:00:00Z",
+      targetBusinessHours: 4,
+      resolvedAt: "2026-06-15T11:30:00Z",
+    }) as { status: string; breachedByMs: number };
+    expect(slaMet.status).toBe("met");
+    expect(slaMet.breachedByMs).toBe(0);
+
     expect(() => executeChroneraToolCall("nonexistent_tool", {})).toThrow(
       ChroneraError,
     );
+  });
+
+  it("handleChroneraMcpRequest & createChroneraMcpHandler support full MCP JSON-RPC 2.0 lifecycle", () => {
+    const handler = createChroneraMcpHandler({
+      serverName: "enterprise-chronera-mcp",
+      serverVersion: "0.3.6",
+    });
+
+    const init = handler({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: {},
+    });
+    expect(init?.result).toMatchObject({
+      protocolVersion: "2025-03-26",
+      serverInfo: {
+        name: "enterprise-chronera-mcp",
+        version: "0.3.6",
+      },
+    });
+
+    expect(
+      handler({
+        jsonrpc: "2.0",
+        method: "notifications/initialized",
+      }),
+    ).toBeNull();
+    expect(
+      handler({
+        jsonrpc: "2.0",
+        method: "notifications/cancelled",
+      }),
+    ).toBeNull();
+
+    const ping = handler({ jsonrpc: "2.0", id: "p-1", method: "ping" });
+    expect(ping).toEqual({ jsonrpc: "2.0", id: "p-1", result: {} });
+
+    const list = handleChroneraMcpRequest({
+      jsonrpc: "2.0",
+      id: 2,
+      method: "tools/list",
+    });
+    const listResult = list?.result as { tools: unknown[] };
+    expect(listResult.tools).toHaveLength(7);
+
+    const listCore = handleChroneraMcpRequest(
+      { jsonrpc: "2.0", id: 20, method: "tools/list" },
+      { includeThaiTools: false },
+    );
+    expect((listCore?.result as { tools: unknown[] }).tools).toHaveLength(6);
+
+    const callOk = handler({
+      jsonrpc: "2.0",
+      id: 3,
+      method: "tools/call",
+      params: {
+        name: "chronera_parse_date",
+        arguments: { input: "29 ต.ค. 2569" },
+      },
+    });
+    const callOkRes = callOk?.result as {
+      isError: boolean;
+      content: { type: string; text: string }[];
+    };
+    expect(callOkRes.isError).toBe(false);
+    expect(JSON.parse(callOkRes.content[0]!.text)).toMatchObject({
+      kind: "local-date",
+      value: { year: 2026, month: 10, day: 29 },
+    });
+
+    const callErr = handler({
+      jsonrpc: "2.0",
+      id: 4,
+      method: "tools/call",
+      params: {
+        name: "unknown_chronera_tool",
+      },
+    });
+    expect((callErr?.result as { isError: boolean }).isError).toBe(true);
+
+    const invalidParams = handler({
+      jsonrpc: "2.0",
+      id: 5,
+      method: "tools/call",
+      params: { arguments: {} },
+    });
+    expect(invalidParams?.error?.code).toBe(-32602);
+
+    const unknownMethod = handler({
+      jsonrpc: "2.0",
+      id: 6,
+      method: "resources/list",
+    });
+    expect(unknownMethod?.error?.code).toBe(-32601);
+
+    const invalidReq = handleChroneraMcpRequest(null);
+    expect(invalidReq?.error?.code).toBe(-32600);
+    expect(
+      handleChroneraMcpRequest({ jsonrpc: "1.0", id: 7, method: "ping" })?.error
+        ?.code,
+    ).toBe(-32600);
   });
 });

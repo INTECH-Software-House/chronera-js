@@ -5,6 +5,8 @@ import {
   formatDate,
   getBankHolidays,
   getDayOfYear,
+  getEastAsianLunarDate,
+  getEastAsianSolarTermDate,
   getIsoWeek,
   getPublicHolidays,
   isBankBusinessDay,
@@ -47,19 +49,27 @@ const I18N = {
 };
 
 const RECIPES = {
-  nano: `// @intech-software/chronera/nano (~2.8 kB Brotli) + Dashboard Presets & Billing
+  nano: `// @intech-software/chronera/nano (~2.8 kB Brotli) + SLA Tracker & Billing (v0.3.6)
 import { nano, formatDurationClock } from "@intech-software/chronera/nano";
 import {
   chronera,
+  evaluateSla,
   comparePeriod,
   getAvailableSlots,
   calculateSubscriptionProration,
 } from "@intech-software/chronera";
 
-// Ultra-light immutable chain + fluent rescue constructors (v0.3.5)
+// Ultra-light immutable chain + pause-aware enterprise SLA evaluation
 const due = nano("2026-01-31").addMonths(1); // "2026-02-28"
 const elapsed = formatDurationClock(3_665_000); // "01:01:05"
-const qStart = chronera.fromFlexible("29 ต.ค. 2569").startOfQuarter(); // "2026-10-01"
+const sla = evaluateSla({
+  openedAt: "2026-06-15T09:00:00+07:00",
+  targetBusinessHours: 8,
+  schedule: { timeZone: "Asia/Bangkok", country: "TH" },
+  pausedIntervals: [
+    { start: "2026-06-15T10:00:00+07:00", end: "2026-06-15T12:00:00+07:00" },
+  ],
+}); // -> { status: "on-track", deadlineIso, pausedBusinessMs }
 
 // Half-open SQL KPI comparison window (YoY / MoM / PoP)
 const kpi = comparePeriod("last-quarter", "previous-year", {
@@ -75,14 +85,15 @@ const invoice = calculateSubscriptionProration({
   newPrice: 99,
 });
 
-// Holiday-aware booking slots (20 Countries incl. TH, MY, ID, VN, PH, SG, KR)
+// Holiday-aware booking slots (20 Countries · 8 APAC Astronomical Lunisolar)
 const slots = getAvailableSlots({
   start: "2026-10-23", end: "2026-10-26", durationMinutes: 60,
   schedule: { timeZone: "Asia/Bangkok", country: "TH" },
 });`,
-  ai: `// @intech-software/chronera/ai — OpenAI, Gemini, Anthropic & MCP Tools (v0.3.5)
+  ai: `// @intech-software/chronera/ai — 7 Tools + Zero-Dep MCP JSON-RPC 2.0 Server (v0.3.6)
 import {
   buildTemporalContext,
+  createChroneraMcpHandler,
   getChroneraAiTools,
   getChroneraAnthropicTools,
   getChroneraMcpTools,
@@ -91,14 +102,20 @@ import {
 
 // Inject live timezone + Thai Fiscal BE + upcoming holidays into system prompt
 const ctx = buildTemporalContext({ timeZone: "Asia/Bangkok", country: "TH" });
-const openaiTools = getChroneraAiTools(); // 6 tools (OpenAI / Gemini)
+const openaiTools = getChroneraAiTools(); // 7 tools incl. chronera_evaluate_sla
 const claudeTools = getChroneraAnthropicTools(); // Anthropic input_schema
 const mcpTools = getChroneraMcpTools(); // Model Context Protocol inputSchema
 
-const range = executeChroneraToolCall("chronera_date_range_preset", {
-  preset: "this-thai-fiscal-year",
-  timeZone: "Asia/Bangkok",
-  compare: "previous-year",
+// Universal zero-dependency MCP JSON-RPC 2.0 handler (Next.js / Workers / Hono)
+const handleMcp = createChroneraMcpHandler({ serverName: "chronera-mcp" });
+const rpcResponse = handleMcp({
+  jsonrpc: "2.0",
+  id: 1,
+  method: "tools/call",
+  params: {
+    name: "chronera_evaluate_sla",
+    arguments: { openedAt: "2026-06-15T09:00:00Z", targetBusinessHours: 8, country: "SG" },
+  },
 });`,
   prisma: `// @intech-software/chronera/prisma + Drizzle Zero-Drift ORM
 import { createChroneraPrismaExtension, toPrismaDate } from "@intech-software/chronera/prisma";
@@ -372,58 +389,98 @@ function updateCalendarTab() {
   ].join("\n");
 }
 
-/* ---------------- Tab 02: TH vs TH-BOT & Suriyayatra ---------------- */
+/* ---------------- Tab 02: 20-Country APAC Lunisolar, TH vs TH-BOT & Suriyayatra ---------------- */
 function updateHolidaysTab() {
+  const countryMode = $("holCountrySelect").value || "TH-COMPARE";
   const year = Number.parseInt($("holYearInput").value, 10) || 2026;
   const filter = $("holFilterSelect").value;
-  const civil = getPublicHolidays(year, "TH");
-  const bank = getBankHolidays(year, "TH");
-
-  const bankByDate = new Map(bank.map((h) => [isoDateStr(h.date), h]));
-  const civilByDate = new Map(civil.map((h) => [isoDateStr(h.date), h]));
-  const allDates = Array.from(
-    new Set([...civilByDate.keys(), ...bankByDate.keys()]),
-  ).sort();
-
   const tbody = $("holCompareBody");
   clearChildren(tbody);
 
   let rendered = 0;
-  for (const dStr of allDates) {
-    const c = civilByDate.get(dStr);
-    const b = bankByDate.get(dStr);
-    const differs = Boolean(c) !== Boolean(b);
-    if (filter === "diff" && !differs) continue;
+  if (countryMode === "TH-COMPARE") {
+    $("holTableTitle").textContent =
+      "CIVIL (TH) VS BANK OF THAILAND (TH-BOT) SCHEDULE";
+    $("holCol3Head").textContent = "TH (CIVIL)";
+    $("holCol4Head").textContent = "TH-BOT (BANK)";
 
-    rendered++;
-    const tr = document.createElement("tr");
+    const civil = getPublicHolidays(year, "TH");
+    const bank = getBankHolidays(year, "TH");
+    const bankByDate = new Map(bank.map((h) => [isoDateStr(h.date), h]));
+    const civilByDate = new Map(civil.map((h) => [isoDateStr(h.date), h]));
+    const allDates = Array.from(
+      new Set([...civilByDate.keys(), ...bankByDate.keys()]),
+    ).sort();
 
-    const tdDate = document.createElement("td");
-    tdDate.className = "mono";
-    tdDate.textContent = dStr;
+    for (const dStr of allDates) {
+      const c = civilByDate.get(dStr);
+      const b = bankByDate.get(dStr);
+      const differs = Boolean(c) !== Boolean(b);
+      if (filter === "diff" && !differs) continue;
 
-    const tdName = document.createElement("td");
-    tdName.textContent = (b ?? c).localName ?? (b ?? c).name;
+      rendered++;
+      const tr = document.createElement("tr");
 
-    const tdCivil = document.createElement("td");
-    tdCivil.appendChild(
-      c
-        ? makeBadge(c.isObserved ? "OBSERVED OFF" : "CIVIL OFF", "badge-warn")
-        : makeBadge("CIVIL OPEN", "badge-pass"),
-    );
+      const tdDate = document.createElement("td");
+      tdDate.className = "mono";
+      tdDate.textContent = dStr;
 
-    const tdBank = document.createElement("td");
-    tdBank.appendChild(
-      b
-        ? makeBadge(
-            b.isObserved ? "BOT OBSERVED OFF" : "BOT CLOSED",
-            "badge-warn",
-          )
-        : makeBadge("BOT OPEN", "badge-pass"),
-    );
+      const tdName = document.createElement("td");
+      tdName.textContent = (b ?? c).localName ?? (b ?? c).name;
 
-    tr.append(tdDate, tdName, tdCivil, tdBank);
-    tbody.appendChild(tr);
+      const tdCivil = document.createElement("td");
+      tdCivil.appendChild(
+        c
+          ? makeBadge(c.isObserved ? "OBSERVED OFF" : "CIVIL OFF", "badge-warn")
+          : makeBadge("CIVIL OPEN", "badge-pass"),
+      );
+
+      const tdBank = document.createElement("td");
+      tdBank.appendChild(
+        b
+          ? makeBadge(
+              b.isObserved ? "BOT OBSERVED OFF" : "BOT CLOSED",
+              "badge-warn",
+            )
+          : makeBadge("BOT OPEN", "badge-pass"),
+      );
+
+      tr.append(tdDate, tdName, tdCivil, tdBank);
+      tbody.appendChild(tr);
+    }
+  } else {
+    $("holTableTitle").textContent =
+      `${countryMode} STATUTORY & LUNISOLAR SCHEDULE (${year})`;
+    $("holCol3Head").textContent = "ENGLISH NAME";
+    $("holCol4Head").textContent = "CLASSIFICATION";
+
+    const list = getPublicHolidays(year, countryMode);
+    for (const h of list) {
+      if (filter === "diff" && !h.isObserved) continue;
+      rendered++;
+      const tr = document.createElement("tr");
+
+      const tdDate = document.createElement("td");
+      tdDate.className = "mono";
+      tdDate.textContent = isoDateStr(h.date);
+
+      const tdLocal = document.createElement("td");
+      tdLocal.textContent = h.localName ?? h.name;
+
+      const tdEn = document.createElement("td");
+      tdEn.textContent = h.nameEn ?? h.name;
+
+      const tdType = document.createElement("td");
+      tdType.appendChild(
+        makeBadge(
+          h.isObserved ? "OBSERVED SUBSTITUTE" : "STATUTORY OFF",
+          h.isObserved ? "badge-accent" : "badge-warn",
+        ),
+      );
+
+      tr.append(tdDate, tdLocal, tdEn, tdType);
+      tbody.appendChild(tr);
+    }
   }
   $("holCountTag").textContent = `${rendered} DATES`;
 
@@ -434,6 +491,10 @@ function updateHolidaysTab() {
     const lunar = thai.lunar(ld);
     const phrase = thai.formatLunar(lunar, { thaiDigits: true });
     const wpList = thai.wanPhraInMonth(ld.year, ld.month);
+    const cnyUtc8 = getEastAsianLunarDate(year, 1, 1, 8);
+    const tetUtc7 = getEastAsianLunarDate(year, 1, 1, 7);
+    const qingming = getEastAsianSolarTermDate(year, 15, 8);
+    const midAutumn = getEastAsianLunarDate(year, 8, 15, 8);
 
     renderKvGrid($("lunarTelemetryGrid"), [
       ["LUNAR PHRASE (คัมภีร์สุริยยาตร์)", phrase],
@@ -443,12 +504,12 @@ function updateHolidaysTab() {
         lunar.isWanPhra ? "badge-accent" : "badge-pass",
       ],
       [
-        "LEAP YEAR CYCLE (อธิกมาส / อธิกวาร)",
-        `Adhikamasa: ${lunar.isLeapMonthYear ? "YES (8 สองหน)" : "NO"} · Adhikavara: ${lunar.isExtraDayYear ? "YES" : "NO"}`,
+        `APAC LUNISOLAR (${year} MERIDIAN)`,
+        `CNY(UTC+8): ${isoDateStr(cnyUtc8)} · Tết(UTC+7): ${isoDateStr(tetUtc7)}`,
       ],
       [
-        "LUNAR PHASE & ILLUMINATION",
-        `${lunar.moonPhase} · ${Math.round(lunar.illumination * 100)}%`,
+        `SOLAR TERM & MID-AUTUMN (${year})`,
+        `Qingming(15°): ${isoDateStr(qingming)} · Mid-Autumn: ${isoDateStr(midAutumn)}`,
       ],
     ]);
 
@@ -744,6 +805,7 @@ function wireEvents() {
     });
 
   // Tab 02 events
+  $("holCountrySelect").addEventListener("change", updateHolidaysTab);
   $("holYearInput").addEventListener("change", updateHolidaysTab);
   $("holFilterSelect").addEventListener("change", updateHolidaysTab);
   $("lunarDateInput").addEventListener("input", updateHolidaysTab);

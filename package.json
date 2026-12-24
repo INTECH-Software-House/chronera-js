@@ -1,6 +1,6 @@
 {
   "name": "@intech-software/chronera",
-  "version": "0.3.5",
+  "version": "0.3.6",
   "description": "A universal, type-safe date, time, calendar, era, locale, and timezone toolkit for JavaScript and TypeScript.",
   "keywords": [
     "date",
@@ -49,7 +49,13 @@
     "prisma",
     "ai-tools",
     "mcp",
-    "asean"
+    "mcp-server",
+    "asean",
+    "sla",
+    "sla-tracking",
+    "chinese-lunar",
+    "lunisolar",
+    "lunar-new-year"
   ],
   "author": "Pawapon Thammalangka <108130529+ParkPawapon@users.noreply.github.com> (https://github.com/ParkPawapon)",
   "license": "Apache-2.0",
@@ -356,7 +362,7 @@
     {
       "name": "Root (@intech-software/chronera)",
       "path": "dist/index.js",
-      "limit": "62 KB"
+      "limit": "65 KB"
     },
     {
       "name": "Calendar (@intech-software/chronera/calendar)",
@@ -376,67 +382,67 @@
     {
       "name": "Holidays (@intech-software/chronera/holidays)",
       "path": "dist/holidays/index.js",
-      "limit": "15 KB"
+      "limit": "16 KB"
     },
     {
       "name": "Scheduling (@intech-software/chronera/scheduling)",
       "path": "dist/scheduling/index.js",
-      "limit": "32 KB"
+      "limit": "36 KB"
     },
     {
       "name": "Zod (@intech-software/chronera/zod)",
       "path": "dist/zod/index.js",
-      "limit": "32 KB"
+      "limit": "35 KB"
     },
     {
       "name": "Valibot (@intech-software/chronera/valibot)",
       "path": "dist/valibot/index.js",
-      "limit": "32 KB"
+      "limit": "35 KB"
     },
     {
       "name": "Compat (@intech-software/chronera/compat)",
       "path": "dist/compat/index.js",
-      "limit": "32 KB"
+      "limit": "35 KB"
     },
     {
       "name": "Testing (@intech-software/chronera/testing)",
       "path": "dist/testing/index.js",
-      "limit": "32 KB"
+      "limit": "35 KB"
     },
     {
       "name": "Standard (@intech-software/chronera/standard)",
       "path": "dist/standard/index.js",
-      "limit": "32 KB"
+      "limit": "35 KB"
     },
     {
       "name": "SuperJSON (@intech-software/chronera/superjson)",
       "path": "dist/superjson/index.js",
-      "limit": "32 KB"
+      "limit": "35 KB"
     },
     {
       "name": "Drizzle (@intech-software/chronera/drizzle)",
       "path": "dist/drizzle/index.js",
-      "limit": "32 KB"
+      "limit": "35 KB"
     },
     {
       "name": "ArkType (@intech-software/chronera/arktype)",
       "path": "dist/arktype/index.js",
-      "limit": "32 KB"
+      "limit": "35 KB"
     },
     {
       "name": "React (@intech-software/chronera/react)",
       "path": "dist/react/index.js",
-      "limit": "36 KB"
+      "limit": "38 KB"
     },
     {
       "name": "Thai (@intech-software/chronera/thai)",
       "path": "dist/thai/index.js",
-      "limit": "26 KB"
+      "limit": "30 KB"
     },
     {
       "name": "Temporal (@intech-software/chronera/temporal)",
       "path": "dist/temporal/index.js",
-      "limit": "32 KB"
+      "limit": "35 KB"
     },
     {
       "name": "Nano (@intech-software/chronera/nano)",
@@ -446,12 +452,12 @@
     {
       "name": "AI (@intech-software/chronera/ai)",
       "path": "dist/ai/index.js",
-      "limit": "28 KB"
+      "limit": "34 KB"
     },
     {
       "name": "Prisma (@intech-software/chronera/prisma)",
       "path": "dist/prisma/index.js",
-      "limit": "32 KB"
+      "limit": "35 KB"
     }
   ],
   "publishConfig": {

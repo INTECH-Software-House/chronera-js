@@ -1,8 +1,8 @@
 import type { HolidayCalendar } from "../types.js";
 
 /**
- * Statutory Solar Public Holidays for Vietnam 🇻🇳
- * Labour Code 2019 (Article 112) with weekend-to-Monday compensatory substitution.
+ * Statutory Public Holidays for Vietnam 🇻🇳
+ * Labour Code 2019 (Article 112): Solar + UTC+7 Lunisolar Tết Nguyên Đán & Hung Kings' Day.
  */
 export const vietnamHolidays: HolidayCalendar = {
   country: "VN",
@@ -17,6 +17,36 @@ export const vietnamHolidays: HolidayCalendar = {
       name: "Tết Dương lịch",
       nameEn: "New Year's Day",
       observed: "weekend-to-monday",
+    },
+    {
+      type: "lunar",
+      id: "vn-tet-eve",
+      lunarMonth: 1,
+      lunarDay: 1,
+      offsetDays: -1,
+      utcOffsetHours: 7,
+      name: "Giao thừa Tết Nguyên Đán",
+      nameEn: "Vietnamese Lunar New Year's Eve (Tết Eve)",
+    },
+    {
+      type: "lunar",
+      id: "vn-tet",
+      lunarMonth: 1,
+      lunarDay: 1,
+      durationDays: 4,
+      utcOffsetHours: 7,
+      name: "Tết Nguyên Đán",
+      nameEn: "Vietnamese Lunar New Year (Tết)",
+    },
+    {
+      type: "lunar",
+      id: "vn-hung-kings",
+      lunarMonth: 3,
+      lunarDay: 10,
+      utcOffsetHours: 7,
+      observed: "weekend-to-monday",
+      name: "Giỗ Tổ Hùng Vương",
+      nameEn: "Hung Kings' Commemoration Day",
     },
     {
       type: "fixed",

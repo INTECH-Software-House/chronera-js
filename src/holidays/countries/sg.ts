@@ -19,6 +19,16 @@ export const singaporeHolidays: HolidayCalendar = {
       observed: "weekend-to-monday",
     },
     {
+      type: "lunar",
+      id: "sg-chinese-new-year",
+      lunarMonth: 1,
+      lunarDay: 1,
+      durationDays: 2,
+      observed: "weekend-to-monday",
+      name: "Chinese New Year",
+      nameEn: "Chinese New Year",
+    },
+    {
       type: "easter",
       id: "sg-good-friday",
       offsetDays: -2,
@@ -33,6 +43,15 @@ export const singaporeHolidays: HolidayCalendar = {
       name: "Labour Day",
       nameEn: "Labour Day",
       observed: "weekend-to-monday",
+    },
+    {
+      type: "lunar",
+      id: "sg-vesak-day",
+      lunarMonth: 4,
+      lunarDay: 15,
+      observed: "weekend-to-monday",
+      name: "Vesak Day",
+      nameEn: "Vesak Day",
     },
     {
       type: "fixed",

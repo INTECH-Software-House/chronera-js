@@ -54,9 +54,11 @@ import { temporal } from "@intech-software/chronera/temporal";
 import { nano, addDays as nanoAddDays, formatDurationClock } from "@intech-software/chronera/nano";
 import {
   buildTemporalContext,
+  createChroneraMcpHandler,
   getChroneraAiTools,
   getChroneraAnthropicTools,
   getChroneraMcpTools,
+  handleChroneraMcpRequest,
 } from "@intech-software/chronera/ai";
 import { toPrismaDate, fromPrismaDate } from "@intech-software/chronera/prisma";
 import {
@@ -64,8 +66,13 @@ import {
   nextBillingDate,
   getDateRangePreset,
   comparePeriod,
+  evaluateSla,
 } from "@intech-software/chronera/scheduling";
-import { isPublicHoliday } from "@intech-software/chronera";
+import {
+  getEastAsianLunarDate,
+  getEastAsianSolarTermDate,
+  isPublicHoliday,
+} from "@intech-software/chronera";
 
 const fy = thai.fiscalYear("2026-10-15");
 if (fy.fiscalYearBE !== 2570 || fy.quarter !== 1) {
@@ -148,11 +155,29 @@ if (formatDurationClock(3_665_000) !== "01:01:05") {
 const aiCtx = buildTemporalContext({ now: "2026-10-29T09:00:00+07:00" });
 if (
   aiCtx.buddhistYearBE !== 2569 ||
-  getChroneraAiTools().length !== 6 ||
-  getChroneraAnthropicTools().length !== 6 ||
-  getChroneraMcpTools().length !== 6
+  getChroneraAiTools().length !== 7 ||
+  getChroneraAnthropicTools().length !== 7 ||
+  getChroneraMcpTools().length !== 7
 ) {
   throw new Error("Unexpected AI context/tools");
+}
+
+const mcpHandler = createChroneraMcpHandler();
+const mcpList = mcpHandler({ jsonrpc: "2.0", id: 1, method: "tools/list" });
+const mcpPing = handleChroneraMcpRequest({ jsonrpc: "2.0", id: 2, method: "ping" });
+if (!mcpList || mcpList.result.tools.length !== 7 || !mcpPing || mcpPing.error) {
+  throw new Error("Unexpected MCP JSON-RPC 2.0 handler result");
+}
+
+const sla = evaluateSla({
+  openedAt: "2026-06-15T09:00:00Z",
+  targetBusinessHours: 8,
+  schedule: { timeZone: "UTC", country: "SG" },
+  now: "2026-06-15T13:00:00Z",
+  pausedIntervals: [{ start: "2026-06-15T10:00:00Z", end: "2026-06-15T12:00:00Z" }],
+});
+if (sla.status !== "on-track" || sla.elapsedBusinessMs !== 2 * 3_600_000) {
+  throw new Error("Unexpected SLA evaluation result: " + JSON.stringify(sla));
 }
 
 const presetQ = getDateRangePreset("last-quarter", { now: "2026-10-29" });
@@ -163,8 +188,21 @@ const cmp = comparePeriod("last-7-days", "previous-period", { now: "2026-10-29" 
 if (cmp.previous.endIsoDate !== "2026-10-22") {
   throw new Error("Unexpected comparePeriod result");
 }
-if (!isPublicHoliday(localDate(2026, 8, 31), "MY") || !isPublicHoliday(localDate(2026, 8, 17), "ID") || !isPublicHoliday(localDate(2026, 4, 30), "VN") || !isPublicHoliday(localDate(2026, 6, 12), "PH") || !isPublicHoliday(localDate(2026, 10, 9), "KR")) {
-  throw new Error("Unexpected ASEAN+KR holiday lookup");
+const cny2026 = getEastAsianLunarDate(2026, 1, 1, 8);
+const qingming2026 = getEastAsianSolarTermDate(2026, 15, 8);
+if (
+  !cny2026 || cny2026.month !== 2 || cny2026.day !== 17 ||
+  qingming2026.month !== 4 || qingming2026.day !== 5 ||
+  !isPublicHoliday(localDate(2026, 2, 17), "SG") ||
+  !isPublicHoliday(localDate(2026, 4, 26), "VN") ||
+  !isPublicHoliday(localDate(2026, 9, 25), "KR") ||
+  !isPublicHoliday(localDate(2026, 8, 31), "MY") ||
+  !isPublicHoliday(localDate(2026, 8, 17), "ID") ||
+  !isPublicHoliday(localDate(2026, 4, 30), "VN") ||
+  !isPublicHoliday(localDate(2026, 6, 12), "PH") ||
+  !isPublicHoliday(localDate(2026, 10, 9), "KR")
+) {
+  throw new Error("Unexpected ASEAN+KR lunisolar/holiday lookup");
 }
 
 const pDate = toPrismaDate("2026-10-29");
@@ -205,22 +243,29 @@ assert.strictEqual(typeof root.getAvailableSlots, "function");
 assert.strictEqual(typeof root.nextBillingDate, "function");
 assert.strictEqual(typeof root.getDateRangePreset, "function");
 assert.strictEqual(typeof root.comparePeriod, "function");
+assert.strictEqual(typeof root.evaluateSla, "function");
+assert.strictEqual(typeof root.getEastAsianLunarDate, "function");
 assert.strictEqual(root.chronera.fromFlexible("29 ต.ค. 2569").toString(), "2026-10-29");
 assert.strictEqual(root.chronera("2026-10-29").startOfQuarter().toString(), "2026-10-01");
 assert.strictEqual(root.isPublicHoliday(root.localDate(2026, 8, 31), "MY"), true);
+assert.strictEqual(root.isPublicHoliday(root.localDate(2026, 2, 17), "SG"), true);
+assert.strictEqual(root.isPublicHoliday(root.localDate(2026, 9, 25), "KR"), true);
 assert.strictEqual(typeof cal.convertCalendarDate, "function");
 assert.strictEqual(typeof fmt.formatDate, "function");
 assert.strictEqual(typeof fmt.formatDurationClock, "function");
 assert.strictEqual(typeof prs.safeParseLocalDate, "function");
 assert.strictEqual(typeof prs.parseFlexibleDate, "function");
 assert.strictEqual(typeof hol.getHolidayCalendar, "function");
+assert.strictEqual(typeof hol.getEastAsianLunarDate, "function");
 assert.strictEqual(typeof sch.parseCron, "function");
 assert.strictEqual(typeof sch.calculateSubscriptionProration, "function");
 assert.strictEqual(typeof sch.getDateRangePreset, "function");
+assert.strictEqual(typeof sch.evaluateSla, "function");
 assert.strictEqual(nanoMod.nano("2026-10-29").addDays(1).toString(), "2026-10-30");
-assert.strictEqual(aiMod.getChroneraAiTools().length, 6);
-assert.strictEqual(aiMod.getChroneraAnthropicTools().length, 6);
-assert.strictEqual(aiMod.getChroneraMcpTools().length, 6);
+assert.strictEqual(aiMod.getChroneraAiTools().length, 7);
+assert.strictEqual(aiMod.getChroneraAnthropicTools().length, 7);
+assert.strictEqual(aiMod.getChroneraMcpTools().length, 7);
+assert.strictEqual(aiMod.handleChroneraMcpRequest({ jsonrpc: "2.0", id: 1, method: "tools/list" }).result.tools.length, 7);
 assert.strictEqual(prismaMod.fromPrismaDate(prismaMod.toPrismaDate("2026-10-29")).day, 29);
 
 const fy = thaiMod.thai.fiscalYear("2026-10-15");

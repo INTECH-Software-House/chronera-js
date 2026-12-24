@@ -19,6 +19,16 @@ export const malaysiaHolidays: HolidayCalendar = {
       observed: "sunday-to-monday",
     },
     {
+      type: "lunar",
+      id: "my-chinese-new-year",
+      lunarMonth: 1,
+      lunarDay: 1,
+      durationDays: 2,
+      observed: "sunday-to-monday",
+      name: "Tahun Baru Cina",
+      nameEn: "Chinese New Year",
+    },
+    {
       type: "fixed",
       id: "my-labour-day",
       month: 5,
@@ -26,6 +36,15 @@ export const malaysiaHolidays: HolidayCalendar = {
       name: "Hari Pekerja",
       nameEn: "Labour Day",
       observed: "sunday-to-monday",
+    },
+    {
+      type: "lunar",
+      id: "my-wesak-day",
+      lunarMonth: 4,
+      lunarDay: 15,
+      observed: "sunday-to-monday",
+      name: "Hari Wesak",
+      nameEn: "Wesak Day",
     },
     {
       type: "floating",

@@ -9,9 +9,9 @@
     </title>
     <meta
       name="description"
-      content="Live interactive engineering workbench for @intech-software/chronera v0.3.5 — Zero-dependency Dual ESM+CJS date/calendar, ~2.8 kB nano core, dashboard presets, booking slots, SaaS billing, 20-country ASEAN+KR holidays, Anthropic/MCP AI tools, Prisma adapter, TC39 Temporal interop, and Thai Payroll/Tax/SSO engines."
+      content="Live interactive engineering workbench for @intech-software/chronera v0.3.6 — Zero-dependency Dual ESM+CJS date/calendar, ~2.8 kB nano core, SLA tracker, 20-country APAC lunisolar holidays, zero-dep MCP JSON-RPC 2.0 server, Prisma adapter, TC39 Temporal interop, and Thai Payroll/Tax/SSO engines."
     />
-    <meta property="og:title" content="Chronera Workbench (v0.3.5)" />
+    <meta property="og:title" content="Chronera Workbench (v0.3.6)" />
     <meta
       property="og:description"
       content="Interactive live specification workbench for @intech-software/chronera — Multi-Calendar, IXDTF, TC39 Temporal, BOT Bank Holidays, Payroll, Tax &amp; Labour Section 118."
@@ -29,7 +29,7 @@
         <div class="brand-lockup">
           <span class="brand-mark" aria-hidden="true"></span>
           <span>@INTECH-SOFTWARE/CHRONERA</span>
-          <span class="badge">V0.3.5</span>
+          <span class="badge">V0.3.6</span>
           <span class="badge badge-pass">DUAL ESM + CJS</span>
         </div>
 
@@ -248,7 +248,7 @@
         </div>
       </section>
 
-      <!-- TAB 02: TH Civil vs TH-BOT Bank Holidays & Royal Suriyayatra -->
+      <!-- TAB 02: 20-Country APAC Lunisolar, TH vs TH-BOT & Royal Suriyayatra -->
       <section
         id="panel-holidays"
         class="panel"
@@ -257,14 +257,56 @@
       >
         <div class="control-strip">
           <div class="field">
-            <label for="holYearInput">YEAR (2020–2100+ SURIYAYATRA)</label>
+            <label for="holCountrySelect">JURISDICTION (20 COUNTRIES)</label>
+            <select id="holCountrySelect">
+              <option value="TH-COMPARE" selected>
+                TH Civil vs TH-BOT Bank (Compare)
+              </option>
+              <option value="SG">SG · Singapore (CNY + Vesak + Hijri)</option>
+              <option value="CN">
+                CN · China (CNY + Qingming + Mid-Autumn)
+              </option>
+              <option value="HK">
+                HK · Hong Kong (CNY + Buddha + Chung Yeung)
+              </option>
+              <option value="TW">
+                TW · Taiwan (CNY + Qingming + Dragon Boat)
+              </option>
+              <option value="MY">
+                MY · Malaysia (CNY + Vesak + Hari Raya)
+              </option>
+              <option value="ID">
+                ID · Indonesia (Imlek + Waisak + Idul Fitri)
+              </option>
+              <option value="VN">VN · Vietnam (Tết UTC+7 + Hung Kings)</option>
+              <option value="KR">
+                KR · South Korea (Seollal + Chuseok UTC+9)
+              </option>
+              <option value="JP">JP · Japan (Statutory + Equinoxes)</option>
+              <option value="US">US · United States (Federal)</option>
+              <option value="GB">GB · United Kingdom (Bank Holidays)</option>
+              <option value="DE">DE · Germany (Statutory + Easter)</option>
+              <option value="FR">FR · France (Statutory + Easter)</option>
+              <option value="AU">AU · Australia (National)</option>
+              <option value="PH">PH · Philippines (Regular Holidays)</option>
+              <option value="IN">IN · India (National)</option>
+              <option value="AE">AE · UAE (Hijri + National)</option>
+              <option value="SA">SA · Saudi Arabia (Hijri + National)</option>
+              <option value="IR">IR · Iran (Solar + Lunar Hijri)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="holYearInput">YEAR (2020–2100+ LUNISOLAR)</label>
             <select id="holYearInput">
               <option value="2026" selected>2026 (2569 B.E.)</option>
               <option value="2027">
-                2027 (2570 B.E. — Visakha/Asarnha Collision)
+                2027 (2570 B.E. — CNY Feb 6 · Visakha Collision)
               </option>
               <option value="2029">
                 2029 (2572 B.E. — Songkran Apr 14–15 Cascade)
+              </option>
+              <option value="2030">
+                2030 (2573 B.E. — Tết Feb 2 vs CNY Feb 3 Split)
               </option>
               <option value="2031">
                 2031 (2574 B.E. — Adhikamasa Leap Month)
@@ -281,11 +323,10 @@
             <label for="holFilterSelect">VIEW FILTER</label>
             <select id="holFilterSelect">
               <option value="all" selected>
-                All Official Dates (TH + TH-BOT)
+                All Official Dates (TH + TH-BOT / Jurisdiction)
               </option>
               <option value="diff">
-                Divergences Only (Labour / Ploughing / Khao Phansa /
-                Substitution)
+                Divergences Only (TH vs TH-BOT / Observed Only)
               </option>
             </select>
           </div>
@@ -298,7 +339,9 @@
         <div class="split-grid">
           <div class="split-col">
             <div class="section-head">
-              <h2>CIVIL (TH) VS BANK OF THAILAND (TH-BOT) SCHEDULE</h2>
+              <h2 id="holTableTitle">
+                CIVIL (TH) VS BANK OF THAILAND (TH-BOT) SCHEDULE
+              </h2>
               <span class="section-tag" id="holCountTag">0 RECORDS</span>
             </div>
             <table class="ledger-table">
@@ -306,8 +349,8 @@
                 <tr>
                   <th>DATE</th>
                   <th>OBSERVANCE</th>
-                  <th>TH (CIVIL)</th>
-                  <th>TH-BOT (BANK)</th>
+                  <th id="holCol3Head">TH (CIVIL)</th>
+                  <th id="holCol4Head">TH-BOT (BANK)</th>
                 </tr>
               </thead>
               <tbody id="holCompareBody"></tbody>
@@ -583,15 +626,15 @@
               <pre class="code-block">
 @intech-software/chronera             (Core + Slots + Billing + Rescue)
 @intech-software/chronera/nano        (~2.8 kB Brotli Daily-Driver Core)
-@intech-software/chronera/ai          (OpenAI / Gemini / Anthropic / MCP Tools)
+@intech-software/chronera/ai          (7 AI Tools + Zero-Dep MCP JSON-RPC 2.0 Server)
 @intech-software/chronera/prisma      (Prisma @db.Date &amp; $extends Helper)
 @intech-software/chronera/thai        (Fiscal, Tax, OT, Payday, SSO, Lunar)
 @intech-software/chronera/temporal    (Zero-dep TC39 Temporal Interop)
 @intech-software/chronera/calendar    (10 Cultural &amp; Astronomical Calendars)
-@intech-software/chronera/holidays    (20 Countries ASEAN+KR + TH-BOT + Lunar)
+@intech-software/chronera/holidays    (20 Countries · 8 APAC Lunisolar + TH-BOT)
 @intech-software/chronera/format      (Intl + Legal Presets + Clock Format)
 @intech-software/chronera/parse       (Strict ISO + Thai/Excel/Unix Rescue)
-@intech-software/chronera/scheduling  (Presets, Compare, Slots, Proration, Cron)
+@intech-software/chronera/scheduling  (SLA Tracker, Presets, Slots, Proration, Cron)
 @intech-software/chronera/drizzle     (PostgreSQL / MySQL / SQLite Columns)
 @intech-software/chronera/zod         (Zod v3/v4 Date &amp; Business-Day Rules)
 @intech-software/chronera/valibot     (Valibot v1 Pipelines)
