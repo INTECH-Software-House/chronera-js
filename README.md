@@ -1,3 +1,11 @@
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/INTECH-Software-House/chronera-js/main/docs/brand/chronera-logo-ink.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/INTECH-Software-House/chronera-js/main/docs/brand/chronera-logo.svg" />
+    <img src="https://raw.githubusercontent.com/INTECH-Software-House/chronera-js/main/docs/brand/chronera-logo-ink.svg" alt="Chronera.js Chrono Dial Logo" width="56" height="56" />
+  </picture>
+</p>
+
 # Chronera
 
 [![npm version](https://img.shields.io/npm/v/@intech-software/chronera?color=c92a1d&logo=npm)](https://www.npmjs.com/package/@intech-software/chronera)

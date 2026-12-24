@@ -91,12 +91,12 @@ body {
   letter-spacing: 0.04em;
 }
 
-.brand-mark {
-  width: 12px;
-  height: 12px;
-  background: var(--accent);
-  display: inline-block;
+.brand-logo {
+  width: 28px;
+  height: 28px;
+  display: block;
   flex-shrink: 0;
+  image-rendering: pixelated;
 }
 
 .bar-actions {

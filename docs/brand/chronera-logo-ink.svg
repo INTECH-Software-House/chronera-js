@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="128" height="128" shape-rendering="crispEdges">
+  <title>Chronera.js — Chrono Dial Brand Mark (Ink)</title>
+  <rect x="0" y="0" width="32" height="32" fill="#141414" />
+  <rect x="1" y="1" width="30" height="30" fill="none" stroke="#FFFFFF" stroke-width="2" />
+  <rect x="15" y="4" width="2" height="3" fill="#FFFFFF" />
+  <rect x="25" y="15" width="3" height="2" fill="#FFFFFF" />
+  <rect x="15" y="25" width="2" height="3" fill="#FFFFFF" />
+  <rect x="4" y="15" width="3" height="2" fill="#FFFFFF" />
+  <rect x="14" y="9" width="4" height="9" fill="#FFFFFF" />
+  <rect x="14" y="14" width="10" height="4" fill="#FFFFFF" />
+  <rect x="14" y="14" width="4" height="4" fill="#E5D92E" />
+  <rect x="21" y="14" width="3" height="4" fill="#CC2929" />
+</svg>
