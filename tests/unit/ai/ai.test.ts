@@ -7,6 +7,7 @@ import {
   executeChroneraToolCall,
   getChroneraAiTools,
   getChroneraAnthropicTools,
+  getChroneraGeminiTools,
   getChroneraMcpTools,
   handleChroneraMcpRequest,
 } from "../../../src/ai/index.js";
@@ -92,9 +93,9 @@ describe("AI Agent Temporal Grounding & Tool Calling", () => {
     );
   });
 
-  it("getChroneraAiTools, Anthropic, and MCP formatters declare 7 tools (6 without Thai)", () => {
+  it("getChroneraAiTools, Anthropic, Gemini, and MCP formatters declare 9 tools (8 without Thai)", () => {
     const allTools = getChroneraAiTools();
-    expect(allTools).toHaveLength(7);
+    expect(allTools).toHaveLength(9);
     expect(allTools.map((t) => t.function.name)).toEqual([
       "chronera_parse_date",
       "chronera_business_day",
@@ -102,18 +103,25 @@ describe("AI Agent Temporal Grounding & Tool Calling", () => {
       "chronera_date_range_preset",
       "chronera_convert_calendar",
       "chronera_evaluate_sla",
+      "chronera_settlement_date",
+      "chronera_team_slots",
       "chronera_thai_compliance",
     ]);
 
     const coreOnly = getChroneraAiTools({ includeThaiTools: false });
-    expect(coreOnly).toHaveLength(6);
+    expect(coreOnly).toHaveLength(8);
 
     const anthropicTools = getChroneraAnthropicTools();
-    expect(anthropicTools).toHaveLength(7);
+    expect(anthropicTools).toHaveLength(9);
     expect(anthropicTools[0]!.input_schema).toHaveProperty("type", "object");
 
+    const geminiTools = getChroneraGeminiTools();
+    expect(geminiTools).toHaveLength(9);
+    expect(geminiTools[0]!.parameters).toHaveProperty("type", "object");
+    expect(getChroneraGeminiTools({ includeThaiTools: false })).toHaveLength(8);
+
     const mcpTools = getChroneraMcpTools({ includeThaiTools: false });
-    expect(mcpTools).toHaveLength(6);
+    expect(mcpTools).toHaveLength(8);
     expect(mcpTools[0]!.inputSchema).toHaveProperty("type", "object");
   });
 
@@ -289,6 +297,47 @@ describe("AI Agent Temporal Grounding & Tool Calling", () => {
     expect(slaMet.status).toBe("met");
     expect(slaMet.breachedByMs).toBe(0);
 
+    const settlement = executeChroneraToolCall("chronera_settlement_date", {
+      tradeDate: "2026-04-10",
+      settlementDays: 2,
+      calendars: ["US", "TH-BOT"],
+      convention: "following",
+    }) as {
+      settlementIsoDate: string;
+      calendars: string[];
+      skippedDays: { isoDate: string; closedCalendars: string[] }[];
+    };
+    expect(settlement.settlementIsoDate).toBe("2026-04-17");
+    expect(settlement.calendars).toEqual(["US", "TH-BOT"]);
+    expect(settlement.skippedDays.length).toBeGreaterThanOrEqual(5);
+
+    const teamSlots = executeChroneraToolCall("chronera_team_slots", {
+      start: "2026-06-15",
+      end: "2026-06-15",
+      durationMinutes: 60,
+      mode: "any",
+      displayTimeZone: "Asia/Bangkok",
+      resources: [
+        { id: "alice", timeZone: "Asia/Bangkok", country: "TH" },
+        {
+          id: "bob",
+          timeZone: "Asia/Singapore",
+          country: "SG",
+          busy: [
+            {
+              start: "2026-06-15T02:00:00Z",
+              end: "2026-06-15T03:00:00Z",
+            },
+          ],
+        },
+      ],
+    }) as { availableResourceIds: string[] }[];
+    expect(teamSlots.length).toBeGreaterThan(1);
+    // 08:00-09:00 ICT = 09:00-10:00 SGT (only Bob open in Singapore)
+    expect(teamSlots[0]!.availableResourceIds).toEqual(["bob"]);
+    // 09:00-10:00 ICT = 02:00-03:00Z (Bob is busy, Alice is free in Bangkok)
+    expect(teamSlots[1]!.availableResourceIds).toEqual(["alice"]);
+
     expect(() => executeChroneraToolCall("nonexistent_tool", {})).toThrow(
       ChroneraError,
     );
@@ -297,7 +346,7 @@ describe("AI Agent Temporal Grounding & Tool Calling", () => {
   it("handleChroneraMcpRequest & createChroneraMcpHandler support full MCP JSON-RPC 2.0 lifecycle", () => {
     const handler = createChroneraMcpHandler({
       serverName: "enterprise-chronera-mcp",
-      serverVersion: "0.3.6",
+      serverVersion: "0.3.7",
     });
 
     const init = handler({
@@ -310,8 +359,17 @@ describe("AI Agent Temporal Grounding & Tool Calling", () => {
       protocolVersion: "2025-03-26",
       serverInfo: {
         name: "enterprise-chronera-mcp",
-        version: "0.3.6",
+        version: "0.3.7",
       },
+    });
+
+    const defaultInit = handleChroneraMcpRequest({
+      jsonrpc: "2.0",
+      id: 11,
+      method: "initialize",
+    });
+    expect(defaultInit?.result).toMatchObject({
+      serverInfo: { version: "0.3.7" },
     });
 
     expect(
@@ -336,13 +394,13 @@ describe("AI Agent Temporal Grounding & Tool Calling", () => {
       method: "tools/list",
     });
     const listResult = list?.result as { tools: unknown[] };
-    expect(listResult.tools).toHaveLength(7);
+    expect(listResult.tools).toHaveLength(9);
 
     const listCore = handleChroneraMcpRequest(
       { jsonrpc: "2.0", id: 20, method: "tools/list" },
       { includeThaiTools: false },
     );
-    expect((listCore?.result as { tools: unknown[] }).tools).toHaveLength(6);
+    expect((listCore?.result as { tools: unknown[] }).tools).toHaveLength(8);
 
     const callOk = handler({
       jsonrpc: "2.0",

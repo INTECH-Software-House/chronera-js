@@ -33,7 +33,7 @@ pnpm add @intech-software/chronera
 ```
 
 - **Zero runtime dependencies** (`"dependencies": {}`) — 100% Universal across **Node.js `>=22.14`**, **NestJS (`require()`)**, **Next.js (App Router / RSC)**, **Bun**, **Cloudflare Workers / Edge**, and **Browsers**.
-- **Dual ESM + CommonJS (`v0.3.6`)** — Full `import` and `require()` resolution verified with `publint --strict` and `@arethetypeswrong/cli` (`node16-cjs`, `node16-esm`, `bundler`) across `npm`, `pnpm`, `yarn` (PnP), and `bun`.
+- **Dual ESM + CommonJS (`v0.3.7`)** — Full `import` and `require()` resolution verified with `publint --strict` and `@arethetypeswrong/cli` (`node16-cjs`, `node16-esm`, `bundler`) across `npm`, `pnpm`, `yarn` (PnP), and `bun`.
 - **Clean Architecture 2.0** — 20 tree-shakable subpath entrypoints (including the **~2.8 kB Brotli** `@intech-software/chronera/nano` daily-driver) enforced by a 7-rule AST boundary checker.
 
 ---
@@ -42,20 +42,21 @@ pnpm add @intech-software/chronera
 
 JavaScript `Date` conflates calendar dates (`YYYY-MM-DD`) with epoch timestamps (`Instant`), silently rolls invalid dates like `2026-02-30` into March, and lacks multi-calendar, Bank of Thailand financial settlement, or HR/Tax domain primitives.
 
-| Capability                                                   | Chronera (`v0.3.6`)                                           | Native `Date`       | `Day.js`              | `date-fns`          |
-| ------------------------------------------------------------ | ------------------------------------------------------------- | ------------------- | --------------------- | ------------------- |
-| Zero runtime dependencies                                    | **Yes (`0`)**                                                 | Built-in            | Core only (+ plugins) | Yes                 |
-| Ultra-light micro subpath                                    | **Yes (`/nano` ~2.8 kB Brotli)**                              | Built-in            | ~2.9 kB               | Tree-shakable       |
-| Native Dual ESM + CommonJS                                   | **Yes (`import` + `require`)**                                | Built-in            | CJS + ESM             | ESM + CJS           |
-| Separates `LocalDate` vs `Instant` vs `ZonedDateTime`        | **Yes (Branded Union)**                                       | No                  | No                    | No (`Date` wrapper) |
-| Rejects rollover (`2026-02-30`) & rescues Thai/Excel/Unix    | **Yes (`safeParseLocalDate` + `parseFlexibleDate`)**          | No (rolls to Mar 2) | No                    | Partial             |
-| SLA tracker (pause-aware), presets, booking & SaaS proration | **Yes (`/scheduling`, root)**                                 | Manual              | Manual                | Manual              |
-| AI prompt grounding + 7 Tools + Zero-dep MCP JSON-RPC Server | **Yes (`/ai`)**                                               | No                  | No                    | No                  |
-| 10 Calendars + East Asian Astronomical Lunisolar (UTC+7/8/9) | **Yes (`buddhist`, `japanese`, `roc`, `chinese-lunar`, ...)** | `Intl` display only | Plugin                | No                  |
-| Zero-polyfill TC39 `Temporal` bridge                         | **Yes (`/temporal`)**                                         | No                  | No                    | No                  |
-| 20-Country Holidays (8 APAC Lunisolar + TH vs TH-BOT)        | **Yes (`/holidays`, `/thai`)**                                | No                  | No                    | No                  |
-| Thai Tax, SSO `17,500`, S.118 Severance, Suriyayatra Lunar   | **Yes (`/thai`)**                                             | No                  | No                    | No                  |
-| Prisma, Drizzle, Zod v3/v4, Valibot, ArkType, StandardSchema | **Yes (Dedicated subpaths)**                                  | Manual              | Manual                | Manual              |
+| Capability                                                   | Chronera (`v0.3.7`)                                            | Native `Date`       | `Day.js`              | `date-fns`          |
+| ------------------------------------------------------------ | -------------------------------------------------------------- | ------------------- | --------------------- | ------------------- |
+| Zero runtime dependencies                                    | **Yes (`0`)**                                                  | Built-in            | Core only (+ plugins) | Yes                 |
+| Ultra-light micro subpath                                    | **Yes (`/nano` ~2.8 kB Brotli)**                               | Built-in            | ~2.9 kB               | Tree-shakable       |
+| Native Dual ESM + CommonJS                                   | **Yes (`import` + `require`)**                                 | Built-in            | CJS + ESM             | ESM + CJS           |
+| Separates `LocalDate` vs `Instant` vs `ZonedDateTime`        | **Yes (Branded Union)**                                        | No                  | No                    | No (`Date` wrapper) |
+| Rejects rollover (`2026-02-30`) & rescues Thai/Excel/Unix    | **Yes (`safeParseLocalDate` + `parseFlexibleDate`)**           | No (rolls to Mar 2) | No                    | Partial             |
+| Multi-market `T+N` settlement & Loan/Leasing amortization    | **Yes (`getSettlementDate` + `generateAmortizationSchedule`)** | Manual              | Manual                | Manual              |
+| Team booking (`all`/`any`), ICS `RRULE`/`EXDATE` & SLA       | **Yes (`/scheduling`, root)**                                  | Manual              | Manual                | Manual              |
+| AI grounding + 9 Tools (OpenAI/Claude/Gemini) + MCP Server   | **Yes (`/ai`)**                                                | No                  | No                    | No                  |
+| 10 Calendars + East Asian Astronomical Lunisolar (UTC+7/8/9) | **Yes (`buddhist`, `japanese`, `roc`, `chinese-lunar`, ...)**  | `Intl` display only | Plugin                | No                  |
+| Zero-polyfill TC39 `Temporal` bridge                         | **Yes (`/temporal`)**                                          | No                  | No                    | No                  |
+| 25-Country Holidays (APAC Lunisolar + Global + TH vs TH-BOT) | **Yes (`/holidays`, `/thai`)**                                 | No                  | No                    | No                  |
+| Thai Tax, SSO `17,500`, S.118 Severance, Suriyayatra Lunar   | **Yes (`/thai`)**                                              | No                  | No                    | No                  |
+| Prisma, Drizzle, Zod v3/v4, Valibot, ArkType, StandardSchema | **Yes (Dedicated subpaths)**                                   | Manual              | Manual                | Manual              |
 
 ---
 

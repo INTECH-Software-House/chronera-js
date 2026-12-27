@@ -23,7 +23,13 @@ import {
   type DateRangePresetId,
   type PeriodComparisonMode,
 } from "../operations/date-range-presets.js";
-import { getAvailableSlots } from "../operations/booking-slots.js";
+import {
+  findTeamAvailableSlots,
+  getAvailableSlots,
+  type TeamAvailabilityMode,
+  type TeamResourceSchedule,
+} from "../operations/booking-slots.js";
+import { getSettlementDate } from "../operations/joint-settlement.js";
 import { evaluateSla } from "../operations/sla-tracker.js";
 import {
   getPublicHolidays,
@@ -240,6 +246,12 @@ export interface ChroneraMcpToolDeclaration {
   readonly name: string;
   readonly description: string;
   readonly inputSchema: Record<string, unknown>;
+}
+
+export interface ChroneraGeminiFunctionDeclaration {
+  readonly name: string;
+  readonly description: string;
+  readonly parameters: Record<string, unknown>;
 }
 
 export interface ChroneraAiToolsOptions {
@@ -461,6 +473,85 @@ export function getChroneraAiTools(
         },
       },
     },
+    {
+      type: "function",
+      function: {
+        name: "chronera_settlement_date",
+        description:
+          "Compute cross-border financial settlement dates (T+0, T+1, T+2, T+N) across multiple market calendars simultaneously (e.g. ['US', 'TH-BOT'] or ['GB', 'SG', 'JP']) with an audit trail of every skipped weekend or market holiday.",
+        parameters: {
+          type: "object",
+          properties: {
+            tradeDate: {
+              type: "string",
+              description: "Trade date in YYYY-MM-DD.",
+            },
+            settlementDays: {
+              type: "integer",
+              description: "Non-negative settlement lag T+N (e.g. 1 or 2).",
+            },
+            calendars: {
+              type: "array",
+              description:
+                "Market holiday calendars (e.g. ['US', 'TH-BOT'], ['CA', 'GB']).",
+              items: { type: "string" },
+            },
+            convention: {
+              type: "string",
+              enum: [
+                "following",
+                "modified-following",
+                "preceding",
+                "unadjusted",
+              ],
+            },
+          },
+          required: ["tradeDate", "settlementDays", "calendars"],
+        },
+      },
+    },
+    {
+      type: "function",
+      function: {
+        name: "chronera_team_slots",
+        description:
+          "Find bookable team or multi-resource appointment slots across independent timezones, shifts, holidays, and busy intervals in collective ('all') or round-robin ('any') mode.",
+        parameters: {
+          type: "object",
+          properties: {
+            start: { type: "string", description: "Range start YYYY-MM-DD." },
+            end: { type: "string", description: "Range end YYYY-MM-DD." },
+            durationMinutes: {
+              type: "integer",
+              description: "Slot length in minutes.",
+            },
+            mode: {
+              type: "string",
+              enum: ["all", "any"],
+              description:
+                "'all' for collective availability, 'any' for round-robin.",
+            },
+            displayTimeZone: {
+              type: "string",
+              description: "Output display IANA time zone.",
+            },
+            resources: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  id: { type: "string" },
+                  timeZone: { type: "string" },
+                  country: { type: "string" },
+                },
+                required: ["id"],
+              },
+            },
+          },
+          required: ["start", "end", "durationMinutes", "resources"],
+        },
+      },
+    },
   ];
 
   if (options.includeThaiTools ?? true) {
@@ -527,6 +618,20 @@ export function getChroneraMcpTools(
     name: tool.function.name,
     description: tool.function.description,
     inputSchema: tool.function.parameters,
+  }));
+}
+
+/**
+ * Returns Google Gemini API (`@google/genai` `functionDeclarations`) tool definitions
+ * (`{ name, description, parameters }`) ready for `tools: [{ functionDeclarations: getChroneraGeminiTools() }]`.
+ */
+export function getChroneraGeminiTools(
+  options: Readonly<ChroneraAiToolsOptions> = {},
+): ChroneraGeminiFunctionDeclaration[] {
+  return getChroneraAiTools(options).map((tool) => ({
+    name: tool.function.name,
+    description: tool.function.description,
+    parameters: tool.function.parameters,
   }));
 }
 
@@ -740,6 +845,79 @@ export function executeChroneraToolCall(
         isPaused: sla.isPaused,
       };
     }
+    case "chronera_settlement_date": {
+      const tradeDate = String(args["tradeDate"] ?? "");
+      const settlementDays = Number(args["settlementDays"] ?? 2);
+      const rawCalendars = Array.isArray(args["calendars"])
+        ? (args["calendars"] as readonly unknown[]).map((c) => String(c))
+        : [];
+      const convention =
+        args["convention"] === "following" ||
+        args["convention"] === "modified-following" ||
+        args["convention"] === "preceding" ||
+        args["convention"] === "unadjusted"
+          ? args["convention"]
+          : undefined;
+      const res = getSettlementDate(tradeDate, settlementDays, rawCalendars, {
+        ...(convention ? { convention } : {}),
+      });
+      return {
+        tradeIsoDate: res.tradeIsoDate,
+        settlementIsoDate: res.settlementIsoDate,
+        settlementDays: res.settlementDays,
+        calendarDaysElapsed: res.calendarDaysElapsed,
+        calendars: res.calendars,
+        skippedDays: res.skippedDays.map((s) => ({
+          isoDate: s.isoDate,
+          reason: s.reason,
+          closedCalendars: s.closedCalendars,
+          holidayNames: s.holidays.map(
+            (h) => `${h.calendar}: ${h.holiday.nameEn}`,
+          ),
+        })),
+      };
+    }
+    case "chronera_team_slots": {
+      const start = String(args["start"] ?? "");
+      const end = String(args["end"] ?? "");
+      const durationMinutes = Number(args["durationMinutes"] ?? 30);
+      const mode: TeamAvailabilityMode = args["mode"] === "any" ? "any" : "all";
+      const displayTimeZone =
+        typeof args["displayTimeZone"] === "string"
+          ? args["displayTimeZone"]
+          : undefined;
+      const rawResources = Array.isArray(args["resources"])
+        ? (args["resources"] as readonly Record<string, unknown>[])
+        : [];
+      const resources: TeamResourceSchedule[] = rawResources.map((r) => {
+        const tz = typeof r["timeZone"] === "string" ? r["timeZone"] : "UTC";
+        const country =
+          typeof r["country"] === "string" ? r["country"] : undefined;
+        const busy = Array.isArray(r["busy"])
+          ? (r["busy"] as readonly {
+              readonly start: string;
+              readonly end: string;
+            }[])
+          : undefined;
+        return {
+          id: String(r["id"] ?? ""),
+          schedule: {
+            timeZone: tz,
+            ...(country ? { country } : {}),
+          },
+          ...(busy ? { busy } : {}),
+        };
+      });
+      return findTeamAvailableSlots({
+        start,
+        end,
+        durationMinutes,
+        mode,
+        resources,
+        now: start,
+        ...(displayTimeZone ? { displayTimeZone } : {}),
+      });
+    }
     case "chronera_thai_compliance": {
       const op = String(args["operation"] ?? "fiscal_year");
       const year = typeof args["year"] === "number" ? args["year"] : 2026;
@@ -794,7 +972,7 @@ export interface JsonRpcResponse {
 export interface ChroneraMcpServerOptions extends ChroneraAiToolsOptions {
   /** Custom server name reported in MCP `initialize`. Defaults to `"chronera-mcp"`. */
   readonly serverName?: string;
-  /** Custom server version reported in MCP `initialize`. Defaults to `"0.3.6"`. */
+  /** Custom server version reported in MCP `initialize`. Defaults to `"0.3.7"`. */
   readonly serverVersion?: string;
   /** Protocol version echoed on `initialize`. Defaults to `"2025-03-26"`. */
   readonly protocolVersion?: string;
@@ -850,7 +1028,7 @@ export function handleChroneraMcpRequest(
           },
           serverInfo: {
             name: options.serverName ?? "chronera-mcp",
-            version: options.serverVersion ?? "0.3.6",
+            version: options.serverVersion ?? "0.3.7",
           },
         },
       };

@@ -49,62 +49,57 @@ const I18N = {
 };
 
 const RECIPES = {
-  nano: `// @intech-software/chronera/nano (~2.8 kB Brotli) + SLA Tracker & Billing (v0.3.6)
+  nano: `// @intech-software/chronera/nano (~2.8 kB Brotli) + Settlement, Amortization & Team Slots (v0.3.7)
 import { nano, formatDurationClock } from "@intech-software/chronera/nano";
 import {
-  chronera,
+  getSettlementDate,
+  generateAmortizationSchedule,
+  findTeamAvailableSlots,
+  icsToBusyIntervals,
+  parseNaturalDateRange,
   evaluateSla,
-  comparePeriod,
-  getAvailableSlots,
-  calculateSubscriptionProration,
 } from "@intech-software/chronera";
 
-// Ultra-light immutable chain + pause-aware enterprise SLA evaluation
+// Ultra-light immutable chain + cross-border T+2 settlement audit
 const due = nano("2026-01-31").addMonths(1); // "2026-02-28"
-const elapsed = formatDurationClock(3_665_000); // "01:01:05"
-const sla = evaluateSla({
-  openedAt: "2026-06-15T09:00:00+07:00",
-  targetBusinessHours: 8,
-  schedule: { timeZone: "Asia/Bangkok", country: "TH" },
-  pausedIntervals: [
-    { start: "2026-06-15T10:00:00+07:00", end: "2026-06-15T12:00:00+07:00" },
+const fx = getSettlementDate("2026-04-10", 2, ["US", "TH-BOT"]);
+// -> { settlementIsoDate: "2026-04-17", skippedDays: [wknd + Songkran] }
+
+// Penny-reconciled loan / Thai hire-purchase amortization schedule
+const loan = generateAmortizationSchedule({
+  principal: 500_000, annualRate: 0.03, installments: 48,
+  startDate: "2026-01-13", method: "flat-rate", calendars: ["TH-BOT"],
+});
+
+// Expand recurring ICS + EXDATE straight into multi-timezone team booking
+const busy = icsToBusyIntervals(rawIcsFeed, { start: "2026-06-15", end: "2026-06-19" });
+const slots = findTeamAvailableSlots({
+  start: "2026-06-15", end: "2026-06-19", durationMinutes: 60, mode: "all",
+  displayTimeZone: "Asia/Bangkok",
+  resources: [
+    { id: "bkk", schedule: { timeZone: "Asia/Bangkok", country: "TH" }, busy },
+    { id: "ldn", schedule: { timeZone: "Europe/London", country: "GB" } },
   ],
-}); // -> { status: "on-track", deadlineIso, pausedBusinessMs }
-
-// Half-open SQL KPI comparison window (YoY / MoM / PoP)
-const kpi = comparePeriod("last-quarter", "previous-year", {
-  timeZone: "Asia/Bangkok",
 });
 
-// SaaS Proration with sticky end-of-month anchor (Jan 31 -> Feb 28)
-const invoice = calculateSubscriptionProration({
-  cycleStart: "2026-01-31T00:00:00Z",
-  cycleEnd: "2026-02-28T00:00:00Z",
-  changeAt: "2026-02-14T00:00:00Z",
-  oldPrice: 29,
-  newPrice: 99,
-});
-
-// Holiday-aware booking slots (20 Countries · 8 APAC Astronomical Lunisolar)
-const slots = getAvailableSlots({
-  start: "2026-10-23", end: "2026-10-26", durationMinutes: 60,
-  schedule: { timeZone: "Asia/Bangkok", country: "TH" },
-});`,
-  ai: `// @intech-software/chronera/ai — 7 Tools + Zero-Dep MCP JSON-RPC 2.0 Server (v0.3.6)
+// Natural language EN/TH date ranges (25 built-in countries)
+const q2 = parseNaturalDateRange("ไตรมาส 2 ปี 2569"); // 2026-04-01..2026-06-30`,
+  ai: `// @intech-software/chronera/ai — 9 Tools (OpenAI/Anthropic/Gemini) + MCP JSON-RPC 2.0 (v0.3.7)
 import {
   buildTemporalContext,
   createChroneraMcpHandler,
   getChroneraAiTools,
   getChroneraAnthropicTools,
+  getChroneraGeminiTools,
   getChroneraMcpTools,
-  executeChroneraToolCall,
 } from "@intech-software/chronera/ai";
 
 // Inject live timezone + Thai Fiscal BE + upcoming holidays into system prompt
 const ctx = buildTemporalContext({ timeZone: "Asia/Bangkok", country: "TH" });
-const openaiTools = getChroneraAiTools(); // 7 tools incl. chronera_evaluate_sla
+const openaiTools = getChroneraAiTools();        // 9 tools (incl. settlement & team slots)
 const claudeTools = getChroneraAnthropicTools(); // Anthropic input_schema
-const mcpTools = getChroneraMcpTools(); // Model Context Protocol inputSchema
+const geminiTools = getChroneraGeminiTools();    // @google/genai functionDeclarations
+const mcpTools    = getChroneraMcpTools();       // Model Context Protocol inputSchema
 
 // Universal zero-dependency MCP JSON-RPC 2.0 handler (Next.js / Workers / Hono)
 const handleMcp = createChroneraMcpHandler({ serverName: "chronera-mcp" });
@@ -113,8 +108,8 @@ const rpcResponse = handleMcp({
   id: 1,
   method: "tools/call",
   params: {
-    name: "chronera_evaluate_sla",
-    arguments: { openedAt: "2026-06-15T09:00:00Z", targetBusinessHours: 8, country: "SG" },
+    name: "chronera_settlement_date",
+    arguments: { tradeDate: "2026-04-10", settlementDays: 2, calendars: ["US", "TH-BOT"] },
   },
 });`,
   prisma: `// @intech-software/chronera/prisma + Drizzle Zero-Drift ORM

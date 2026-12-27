@@ -100,6 +100,30 @@ import {
   type ThaiProratedSalaryOptions,
   type ThaiProratedSalaryResult,
 } from "../operations/thai-labour.js";
+import {
+  isJointBusinessDay,
+  getJointHolidaysOnDate,
+  getJointHolidays,
+  addJointBusinessDays,
+  diffInJointBusinessDays,
+  adjustJointBusinessDate,
+  getSettlementDate,
+  type JointDateInput,
+  type JointBusinessDayOptions,
+  type JointHolidayMatch,
+  type JointAnnualHolidayEntry,
+  type SettlementSkippedDay,
+  type SettlementDateOptions,
+  type SettlementDateResult,
+} from "../operations/joint-settlement.js";
+import {
+  generateAmortizationSchedule,
+  type AmortizationMethod,
+  type PaymentFrequency,
+  type AmortizationScheduleOptions,
+  type AmortizationEntry,
+  type AmortizationScheduleResult,
+} from "../operations/amortization.js";
 import { thailandHolidays } from "../holidays/countries/th.js";
 import { thailandBankHolidays } from "../holidays/countries/th-bank.js";
 import {
@@ -107,7 +131,7 @@ import {
   formatThaiShortDatePreset,
   formatThaiSlashDatePreset,
 } from "../format/presets/thai-official.js";
-import type { PublicHoliday } from "../holidays/types.js";
+import type { HolidayTarget, PublicHoliday } from "../holidays/types.js";
 import type { LocalDate } from "../public-types.js";
 
 function toBuddhistPresetInputs(input: ThaiDateInput) {
@@ -154,6 +178,14 @@ export {
   calculateServiceTenure,
   calculateThaiSeverancePay,
   calculateThaiProratedSalary,
+  isJointBusinessDay,
+  getJointHolidaysOnDate,
+  getJointHolidays,
+  addJointBusinessDays,
+  diffInJointBusinessDays,
+  adjustJointBusinessDate,
+  getSettlementDate,
+  generateAmortizationSchedule,
   registerCustomHolidays,
   excludeHolidays,
   clearCustomHolidays,
@@ -209,6 +241,18 @@ export type {
   ThaiProratedSalaryOptions,
   ThaiProratedSalaryResult,
   CustomHolidayInput,
+  JointDateInput,
+  JointBusinessDayOptions,
+  JointHolidayMatch,
+  JointAnnualHolidayEntry,
+  SettlementSkippedDay,
+  SettlementDateOptions,
+  SettlementDateResult,
+  AmortizationMethod,
+  PaymentFrequency,
+  AmortizationScheduleOptions,
+  AmortizationEntry,
+  AmortizationScheduleResult,
 };
 
 /**
@@ -338,4 +382,22 @@ export const thai = {
   proratedSalary: calculateThaiProratedSalary,
   /** Computes corporate payroll disbursement date rolling across weekends and BOT holidays (`preceding` by default). */
   payday: getThaiPayday,
+  /** Computes cross-border settlement date (T+N) defaulting to `["TH-BOT", ...counterpartyCalendars]`. */
+  settlement: (
+    tradeDate: JointDateInput,
+    settlementDays: number,
+    calendars: readonly HolidayTarget[] = ["TH-BOT"],
+    options?: Readonly<SettlementDateOptions>,
+  ): SettlementDateResult =>
+    getSettlementDate(tradeDate, settlementDays, calendars, options),
+  /** Generates a loan, hire-purchase (`"flat-rate"`), or bond amortization schedule defaulting to Bank of Thailand (`TH-BOT`, `ACT/365F`, `modified-following`). */
+  amortization: (
+    options: Readonly<AmortizationScheduleOptions>,
+  ): AmortizationScheduleResult =>
+    generateAmortizationSchedule({
+      dayCount: "ACT/365F",
+      calendars: ["TH-BOT"],
+      rollConvention: "modified-following",
+      ...options,
+    }),
 } as const;

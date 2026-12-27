@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.7] - 2026-12-27
+
+### Added
+
+- **Multi-Market Cross-Border Settlement & Loan/Installment Amortization Engines (`src/operations/joint-settlement.ts`, `src/operations/amortization.ts`, `/scheduling`, `/thai`, root)**:
+  - Introduces joint multi-calendar business day evaluation (`isJointBusinessDay`, `addJointBusinessDays`, `diffInJointBusinessDays`, `adjustJointBusinessDate`, `getJointHolidaysOnDate`, `getJointHolidays`, and `getSettlementDate`) supporting cross-border `T+0`/`T+1`/`T+2`/`T+N` settlement across multiple statutory/bank calendars simultaneously (e.g., `["US", "TH-BOT"]`, `["US", "SA"]` honoring mixed Fri/Sat + Sat/Sun weekends) with a complete skipped-day holiday/weekend audit trail.
+  - Introduces penny-reconciled `generateAmortizationSchedule()` (plus `thai.settlement()` and `thai.amortization()` defaults on `TH-BOT` + `ACT/365F` + `modified-following`) supporting `"annuity"` (reducing-balance PMT), `"flat-rate"` (Thai hire-purchase / auto leasing), and `"interest-only"` (bullet / bond coupon) schedules across `monthly`, `quarterly`, `semiannual`, and `annual` frequencies with sticky end-of-month clamping and exact minor-unit final-installment reconciliation.
+- **Multi-Resource Team Booking & RFC 5545 `.ics` Recurrence/EXDATE Free-Busy Engine (`src/operations/booking-slots.ts`, `src/operations/icalendar.ts`, `/scheduling`, root)**:
+  - Introduces `findTeamAvailableSlots()` supporting both collective intersection (`mode: "all"`) and round-robin pooled dispatch (`mode: "any"` with per-slot `availableResourceIds`) across independent IANA timezones, working shifts, statutory holidays, buffers, and busy intervals.
+  - Upgrades `generateICS()` and `parseICS()` with full `EXDATE`, `VALARM` (isolated from parent `VEVENT` properties), `TRANSP` (`OPAQUE` / `TRANSPARENT`), and `TZID` wall-clock round-trip support, and adds `expandIcsEvents()` + `icsToBusyIntervals()` so recurring `.ics` calendar feeds plug directly into `getAvailableSlots()` and `findTeamAvailableSlots()`.
+- **Global 25-Country Holiday Expansion, Google Gemini AI SDK Tools, MCP Tools #8–#9 & Natural Language Date Ranges**:
+  - Expands built-in national/banking holiday calendars from 20 to **25 countries** by adding **Canada (`CA` — Victoria Day, Truth & Reconciliation)**, **Switzerland (`CH` — SIX/Zurich banking)**, **Netherlands (`NL` — Koningsdag Sunday shift)**, **Brazil (`BR` — Carnaval, Corpus Christi, Consciência Negra)**, and **New Zealand (`NZ` — gazetted Matariki 2022–2035 & Mondayisation)**.
+  - Upgrades `@intech-software/chronera/ai` with `getChroneraGeminiTools()` (`@google/genai` `functionDeclarations` schema), Tool #8 `chronera_settlement_date`, Tool #9 `chronera_team_slots` (now **9 deterministic AI tools** across OpenAI, Anthropic, Gemini, and MCP JSON-RPC 2.0 `0.3.7`).
+  - Introduces `parseNaturalDateRange()` and `safeParseNaturalDateRange()` in `src/operations/natural-language.ts` supporting EN & TH queries (`"Q1 2026"`, `"ไตรมาส 2 ปี 2569"`, `"H1 2026"`, `"last 14 days"`, `"30 วันล่าสุด"`, `"สัปดาห์หน้า"`, `"ตั้งแต่ 1 ม.ค. 2569 ถึง 15 ม.ค. 2569"`, `"from 2026-01-10 to 2026-01-20"`, `MTD`/`QTD`/`YTD`).
+
+### Fixed & Verified
+
+- **Root Holiday Calendar Export Parity (`src/index.ts`)**:
+  - Restored root re-exports for `malaysiaHolidays`, `indonesiaHolidays`, `vietnamHolidays`, `philippinesHolidays`, and `southKoreaHolidays` alongside the 5 new `v0.3.7` country calendars (`canadaHolidays`, `switzerlandHolidays`, `netherlandsHolidays`, `brazilHolidays`, `newZealandHolidays`).
+
 ## [0.3.6] - 2026-12-24
 
 ### Added

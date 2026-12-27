@@ -70,15 +70,27 @@ export type {
   RRuleJob,
 } from "./operations/rrule.js";
 
-export { generateICS, parseICS } from "./operations/icalendar.js";
+export {
+  generateICS,
+  parseICS,
+  expandIcsEvents,
+  icsToBusyIntervals,
+} from "./operations/icalendar.js";
 
 export type {
   ICSOrganizer,
   ICSAttendee,
+  ICSTransparency,
+  ICSAlarmInput,
+  ParsedICSAlarm,
   ICSEventInput,
   ICSCalendarOptions,
   ParsedICSEvent,
   ParsedICSCalendar,
+  ICSWindowBoundary,
+  ExpandIcsOptions,
+  ExpandedICSOccurrence,
+  ICSBusyInterval,
 } from "./operations/icalendar.js";
 
 export {
@@ -152,6 +164,16 @@ export type {
   ParseNaturalDateOptions,
   ParseNaturalDateResult,
 } from "./operations/natural-language.js";
+
+export {
+  parseNaturalDateRange,
+  safeParseNaturalDateRange,
+} from "./operations/natural-language-range.js";
+
+export type {
+  ParseNaturalDateRangeOptions,
+  NaturalDateRangeResult,
+} from "./operations/natural-language-range.js";
 
 export {
   calculateAge,
@@ -305,6 +327,16 @@ export {
   australiaHolidays,
   chinaHolidays,
   hongKongHolidays,
+  malaysiaHolidays,
+  indonesiaHolidays,
+  vietnamHolidays,
+  philippinesHolidays,
+  southKoreaHolidays,
+  canadaHolidays,
+  switzerlandHolidays,
+  netherlandsHolidays,
+  brazilHolidays,
+  newZealandHolidays,
 } from "./holidays/index.js";
 
 export type {
@@ -716,12 +748,17 @@ export {
 
 export {
   getAvailableSlots,
+  findTeamAvailableSlots,
   mergeBusyIntervals,
   type SlotDateTimeInput,
   type BusyIntervalInput,
   type MergedBusyInterval,
   type AvailableSlotsOptions,
   type AvailableSlot,
+  type TeamResourceSchedule,
+  type TeamAvailabilityMode,
+  type TeamAvailableSlotsOptions,
+  type TeamAvailableSlot,
 } from "./operations/booking-slots.js";
 
 export {
@@ -767,3 +804,30 @@ export {
   type EastAsianLunarOffsetHours,
   type EastAsianLunarMonthInfo,
 } from "./core/chinese-lunar.js";
+
+// v0.3.7 — Multi-Market Cross-Border Settlement & Loan/Installment Amortization
+export {
+  isJointBusinessDay,
+  getJointHolidaysOnDate,
+  getJointHolidays,
+  addJointBusinessDays,
+  diffInJointBusinessDays,
+  adjustJointBusinessDate,
+  getSettlementDate,
+  type JointDateInput,
+  type JointBusinessDayOptions,
+  type JointHolidayMatch,
+  type JointAnnualHolidayEntry,
+  type SettlementSkippedDay,
+  type SettlementDateOptions,
+  type SettlementDateResult,
+} from "./operations/joint-settlement.js";
+
+export {
+  generateAmortizationSchedule,
+  type AmortizationMethod,
+  type PaymentFrequency,
+  type AmortizationScheduleOptions,
+  type AmortizationEntry,
+  type AmortizationScheduleResult,
+} from "./operations/amortization.js";

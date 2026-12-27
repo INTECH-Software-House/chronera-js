@@ -19,6 +19,11 @@ import { indonesiaHolidays } from "./id.js";
 import { vietnamHolidays } from "./vn.js";
 import { philippinesHolidays } from "./ph.js";
 import { southKoreaHolidays } from "./kr.js";
+import { canadaHolidays } from "./ca.js";
+import { switzerlandHolidays } from "./ch.js";
+import { netherlandsHolidays } from "./nl.js";
+import { brazilHolidays } from "./br.js";
+import { newZealandHolidays } from "./nz.js";
 
 import type { CountryCode, HolidayCalendar } from "../types.js";
 
@@ -43,6 +48,11 @@ export const BUILT_IN_HOLIDAYS: Record<CountryCode, HolidayCalendar> = {
   VN: vietnamHolidays,
   PH: philippinesHolidays,
   KR: southKoreaHolidays,
+  CA: canadaHolidays,
+  CH: switzerlandHolidays,
+  NL: netherlandsHolidays,
+  BR: brazilHolidays,
+  NZ: newZealandHolidays,
 };
 
 export {
@@ -67,4 +77,9 @@ export {
   vietnamHolidays,
   philippinesHolidays,
   southKoreaHolidays,
+  canadaHolidays,
+  switzerlandHolidays,
+  netherlandsHolidays,
+  brazilHolidays,
+  newZealandHolidays,
 };

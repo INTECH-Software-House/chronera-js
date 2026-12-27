@@ -3,17 +3,20 @@ import {
   instantFromDate,
   instantFromEpochMilliseconds,
 } from "../core/instant.js";
+import { parseInstant } from "../parse/parse-instant.js";
+import { parseLocalDate } from "../parse/parse-local-date.js";
 import {
   projectInstantToZonedFields,
   validateTimeZone,
 } from "../runtime/timezone.js";
+import { zonedFieldsToInstant } from "./business-hours.js";
 import type {
   Instant,
   LocalDate,
   LocalDateTime,
   TimeZoneId,
 } from "../public-types.js";
-import { rruleToString, type RRuleOptions } from "./rrule.js";
+import { parseRRule, rruleToString, type RRuleOptions } from "./rrule.js";
 
 export interface ICSOrganizer {
   readonly name?: string | undefined;
@@ -33,6 +36,23 @@ export interface ICSAttendee {
     "NEEDS-ACTION" | "ACCEPTED" | "DECLINED" | "TENTATIVE" | string | undefined;
 }
 
+export type ICSTransparency = "OPAQUE" | "TRANSPARENT";
+
+export interface ICSAlarmInput {
+  /** VALARM action (`"DISPLAY"` default, `"AUDIO"`, or `"EMAIL"`). */
+  readonly action?: "DISPLAY" | "AUDIO" | "EMAIL" | undefined;
+  /** Minutes before event start when the alarm triggers (must be >= 0, e.g. `15` -> `-PT15M`). */
+  readonly triggerMinutesBefore: number;
+  /** Optional alarm reminder description. */
+  readonly description?: string | undefined;
+}
+
+export interface ParsedICSAlarm {
+  readonly action: string;
+  readonly trigger: string;
+  readonly description?: string | undefined;
+}
+
 export interface ICSEventInput {
   readonly uid?: string | undefined;
   readonly title: string;
@@ -44,7 +64,11 @@ export interface ICSEventInput {
   readonly allDay?: boolean | undefined;
   readonly timeZone?: TimeZoneId | undefined;
   readonly status?: "CONFIRMED" | "TENTATIVE" | "CANCELLED" | undefined;
+  readonly transp?: ICSTransparency | undefined;
   readonly recurrence?: string | RRuleOptions | undefined;
+  readonly exdates?:
+    readonly (Date | Instant | LocalDate | LocalDateTime)[] | undefined;
+  readonly alarms?: readonly ICSAlarmInput[] | undefined;
   readonly organizer?: ICSOrganizer | undefined;
   readonly attendees?: readonly ICSAttendee[] | undefined;
   readonly url?: string | undefined;
@@ -65,7 +89,11 @@ export interface ParsedICSEvent {
   readonly start: Instant;
   readonly end?: Instant | undefined;
   readonly allDay: boolean;
+  readonly timeZone?: TimeZoneId | undefined;
   readonly rrule?: string | undefined;
+  readonly exdates?: readonly Instant[] | undefined;
+  readonly transp?: ICSTransparency | undefined;
+  readonly alarms?: readonly ParsedICSAlarm[] | undefined;
   readonly status?: string | undefined;
   readonly organizer?: ICSOrganizer | undefined;
   readonly attendees: readonly ICSAttendee[];
@@ -78,6 +106,39 @@ export interface ParsedICSCalendar {
   readonly method?: string | undefined;
   readonly calName?: string | undefined;
   readonly events: readonly ParsedICSEvent[];
+}
+
+export type ICSWindowBoundary = Date | Instant | LocalDate | string | number;
+
+export interface ExpandIcsOptions {
+  /** Inclusive window start boundary. */
+  readonly start: ICSWindowBoundary;
+  /** Inclusive window end boundary. */
+  readonly end: ICSWindowBoundary;
+  /** Maximum recurring occurrences inspected per VEVENT. Defaults to `500`. */
+  readonly maxOccurrencesPerEvent?: number;
+  /** Include events with `STATUS:CANCELLED`. Defaults to `false`. */
+  readonly includeCancelled?: boolean;
+  /** Include events with `TRANSP:TRANSPARENT` (free/show-as-available). Defaults to `true`. */
+  readonly includeTransparent?: boolean;
+}
+
+export interface ExpandedICSOccurrence {
+  readonly uid: string;
+  readonly summary: string;
+  readonly start: Instant;
+  readonly end: Instant;
+  readonly allDay: boolean;
+  readonly isRecurring: boolean;
+  readonly status?: string | undefined;
+  readonly transp: ICSTransparency;
+  readonly location?: string | undefined;
+  readonly event: ParsedICSEvent;
+}
+
+export interface ICSBusyInterval {
+  readonly start: Instant;
+  readonly end: Instant;
 }
 
 function escapeICSText(str: string): string {
@@ -303,6 +364,9 @@ export function generateICS(
     if (ev.status) {
       lines.push(`STATUS:${ev.status}`);
     }
+    if (ev.transp) {
+      lines.push(`TRANSP:${ev.transp}`);
+    }
     if (ev.url) {
       lines.push(`URL:${ev.url}`);
     }
@@ -315,6 +379,14 @@ export function generateICS(
             : `RRULE:${ev.recurrence}`
           : rruleToString(ev.recurrence);
       lines.push(rruleStr);
+    }
+
+    if (ev.exdates && ev.exdates.length > 0) {
+      for (const ex of ev.exdates) {
+        const exInst = toInstant(ex);
+        const exFormatted = formatICSDate(exInst, ev.allDay, ev.timeZone);
+        lines.push(`EXDATE${exFormatted.line}`);
+      }
     }
 
     if (ev.organizer) {
@@ -330,6 +402,28 @@ export function generateICS(
         const role = att.role ? `;ROLE=${att.role}` : "";
         const partstat = att.partstat ? `;PARTSTAT=${att.partstat}` : "";
         lines.push(`ATTENDEE${cn}${role}${partstat}:mailto:${att.email}`);
+      }
+    }
+
+    if (ev.alarms && ev.alarms.length > 0) {
+      for (const alarm of ev.alarms) {
+        if (
+          !Number.isFinite(alarm.triggerMinutesBefore) ||
+          alarm.triggerMinutesBefore < 0
+        ) {
+          throw new ChroneraError(
+            "CHRONERA_OUT_OF_RANGE",
+            `VALARM triggerMinutesBefore must be >= 0; received ${alarm.triggerMinutesBefore}.`,
+          );
+        }
+        const mins = Math.round(alarm.triggerMinutesBefore);
+        lines.push("BEGIN:VALARM");
+        lines.push(`ACTION:${alarm.action ?? "DISPLAY"}`);
+        lines.push(`TRIGGER:-PT${mins}M`);
+        lines.push(
+          `DESCRIPTION:${escapeICSText(alarm.description ?? ev.title)}`,
+        );
+        lines.push("END:VALARM");
       }
     }
 
@@ -361,15 +455,37 @@ export function parseICS(icsContent: string): ParsedICSCalendar {
   const events: ParsedICSEvent[] = [];
 
   let inEvent = false;
+  let inAlarm = false;
   let currentEventProps: Record<string, string> = {};
+  let currentEventTz: TimeZoneId | undefined;
+  let currentEndTz: TimeZoneId | undefined;
   const currentAttendees: ICSAttendee[] = [];
+  const currentExdates: Instant[] = [];
+  const currentAlarms: ParsedICSAlarm[] = [];
+  let currentAlarmProps: Record<string, string> = {};
 
-  function parseDateProp(val: string): { instant: Instant; allDay: boolean } {
-    // Check if VALUE=DATE:YYYYMMDD
-    const dateMatch = val.match(/(\d{4})(\d{2})(\d{2})$/);
-    const dateTimeMatch = val.match(
-      /(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z?$/,
+  function extractTzid(keyParts: readonly string[]): TimeZoneId | undefined {
+    for (const p of keyParts.slice(1)) {
+      const eq = p.indexOf("=");
+      if (eq === -1) continue;
+      const pk = p.slice(0, eq).toUpperCase();
+      if (pk === "TZID") {
+        const pv = p.slice(eq + 1).trim();
+        if (pv) return pv as TimeZoneId;
+      }
+    }
+    return undefined;
+  }
+
+  function parseDateProp(
+    val: string,
+    tzid?: TimeZoneId,
+  ): { instant: Instant; allDay: boolean } {
+    const trimmedVal = val.trim();
+    const dateTimeMatch = trimmedVal.match(
+      /(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(Z?)$/,
     );
+    const dateMatch = trimmedVal.match(/(\d{4})(\d{2})(\d{2})$/);
 
     if (dateTimeMatch) {
       const y = parseInt(dateTimeMatch[1]!, 10);
@@ -378,6 +494,15 @@ export function parseICS(icsContent: string): ParsedICSCalendar {
       const h = parseInt(dateTimeMatch[4]!, 10);
       const mi = parseInt(dateTimeMatch[5]!, 10);
       const s = parseInt(dateTimeMatch[6]!, 10);
+      const isUtcZ = dateTimeMatch[7] === "Z";
+      if (tzid && !isUtcZ) {
+        validateTimeZone(tzid);
+        const msInDay = ((h * 60 + mi) * 60 + s) * 1000;
+        return {
+          instant: zonedFieldsToInstant(y, mo, d, msInDay, tzid),
+          allDay: false,
+        };
+      }
       return {
         instant: instantFromEpochMilliseconds(Date.UTC(y, mo - 1, d, h, mi, s)),
         allDay: false,
@@ -403,19 +528,47 @@ export function parseICS(icsContent: string): ParsedICSCalendar {
 
     if (trimmed === "BEGIN:VEVENT") {
       inEvent = true;
+      inAlarm = false;
       currentEventProps = {};
+      currentEventTz = undefined;
+      currentEndTz = undefined;
       currentAttendees.length = 0;
+      currentExdates.length = 0;
+      currentAlarms.length = 0;
+      continue;
+    }
+
+    if (inEvent && trimmed === "BEGIN:VALARM") {
+      inAlarm = true;
+      currentAlarmProps = {};
+      continue;
+    }
+
+    if (inEvent && trimmed === "END:VALARM") {
+      if (inAlarm && currentAlarmProps["TRIGGER"]) {
+        currentAlarms.push({
+          action: currentAlarmProps["ACTION"] ?? "DISPLAY",
+          trigger: currentAlarmProps["TRIGGER"],
+          description: currentAlarmProps["DESCRIPTION"]
+            ? unescapeICSText(currentAlarmProps["DESCRIPTION"])
+            : undefined,
+        });
+      }
+      inAlarm = false;
       continue;
     }
 
     if (trimmed === "END:VEVENT") {
       if (inEvent && currentEventProps["SUMMARY"]) {
         const rawStart = currentEventProps["DTSTART"] ?? "";
-        const parsedStart = parseDateProp(rawStart);
+        const parsedStart = parseDateProp(rawStart, currentEventTz);
 
         let endInst: Instant | undefined;
         if (currentEventProps["DTEND"]) {
-          endInst = parseDateProp(currentEventProps["DTEND"]).instant;
+          endInst = parseDateProp(
+            currentEventProps["DTEND"],
+            currentEndTz ?? currentEventTz,
+          ).instant;
         }
 
         let organizer: ICSOrganizer | undefined;
@@ -429,6 +582,14 @@ export function parseICS(icsContent: string): ParsedICSCalendar {
           };
         }
 
+        const rawTransp = currentEventProps["TRANSP"]?.toUpperCase();
+        const transp: ICSTransparency | undefined =
+          rawTransp === "TRANSPARENT"
+            ? "TRANSPARENT"
+            : rawTransp === "OPAQUE"
+              ? "OPAQUE"
+              : undefined;
+
         events.push({
           uid: currentEventProps["UID"] ?? generateUID(),
           summary: unescapeICSText(currentEventProps["SUMMARY"] ?? ""),
@@ -441,7 +602,13 @@ export function parseICS(icsContent: string): ParsedICSCalendar {
           start: parsedStart.instant,
           end: endInst,
           allDay: parsedStart.allDay,
+          ...(currentEventTz ? { timeZone: currentEventTz } : {}),
           rrule: currentEventProps["RRULE"],
+          ...(currentExdates.length > 0
+            ? { exdates: [...currentExdates] }
+            : {}),
+          ...(transp ? { transp } : {}),
+          ...(currentAlarms.length > 0 ? { alarms: [...currentAlarms] } : {}),
           status: currentEventProps["STATUS"],
           organizer,
           attendees: [...currentAttendees],
@@ -449,6 +616,7 @@ export function parseICS(icsContent: string): ParsedICSCalendar {
         });
       }
       inEvent = false;
+      inAlarm = false;
       continue;
     }
 
@@ -463,6 +631,9 @@ export function parseICS(icsContent: string): ParsedICSCalendar {
       else if (keyPart === "VERSION") version = value;
       else if (keyPart === "METHOD") method = value;
       else if (keyPart === "X-WR-CALNAME") calName = unescapeICSText(value);
+    } else if (inAlarm) {
+      const mainKey = keyPart.split(";")[0]!.toUpperCase();
+      currentAlarmProps[mainKey] = value;
     } else {
       const keyParts = keyPart.split(";");
       const mainKey = keyParts[0]!.toUpperCase();
@@ -487,7 +658,20 @@ export function parseICS(icsContent: string): ParsedICSCalendar {
           if (pk?.toUpperCase() === "CN")
             currentEventProps["ORGANIZER_CN"] = pv ?? "";
         }
+      } else if (mainKey === "EXDATE") {
+        const exTz = extractTzid(keyParts);
+        for (const rawItem of value.split(",")) {
+          const trimmedItem = rawItem.trim();
+          if (trimmedItem) {
+            currentExdates.push(parseDateProp(trimmedItem, exTz).instant);
+          }
+        }
       } else {
+        if (mainKey === "DTSTART") {
+          currentEventTz = extractTzid(keyParts);
+        } else if (mainKey === "DTEND") {
+          currentEndTz = extractTzid(keyParts);
+        }
         currentEventProps[mainKey] = value;
       }
     }
@@ -500,4 +684,168 @@ export function parseICS(icsContent: string): ParsedICSCalendar {
     calName,
     events,
   };
+}
+
+function resolveWindowMs(
+  input: ICSWindowBoundary,
+  boundary: "start" | "end",
+): number {
+  if (typeof input === "number") {
+    if (!Number.isFinite(input)) {
+      throw new ChroneraError("CHRONERA_INVALID_INSTANT", "Invalid epoch ms.");
+    }
+    return input;
+  }
+  if (input instanceof Date) {
+    const ms = input.getTime();
+    if (!Number.isFinite(ms)) {
+      throw new ChroneraError("CHRONERA_INVALID_DATE", "Invalid JS Date.");
+    }
+    return ms;
+  }
+  if (typeof input === "string") {
+    const trimmed = input.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+      const ld = parseLocalDate(trimmed);
+      return boundary === "end"
+        ? Date.UTC(ld.year, ld.month - 1, ld.day, 23, 59, 59, 999)
+        : Date.UTC(ld.year, ld.month - 1, ld.day, 0, 0, 0, 0);
+    }
+    return parseInstant(trimmed).epochMilliseconds;
+  }
+  if (input.kind === "instant") {
+    return input.epochMilliseconds;
+  }
+  return boundary === "end"
+    ? Date.UTC(input.year, input.month - 1, input.day, 23, 59, 59, 999)
+    : Date.UTC(input.year, input.month - 1, input.day, 0, 0, 0, 0);
+}
+
+function utcDateKey(epochMs: number): string {
+  const d = new Date(epochMs);
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+}
+
+/**
+ * Expands all VEVENT items (both single and recurring `RRULE` events) within `[start, end]`,
+ * honoring `EXDATE` exclusions, `STATUS:CANCELLED`, and `TRANSP:TRANSPARENT`.
+ */
+export function expandIcsEvents(
+  calendarOrIcs: string | ParsedICSCalendar,
+  options: Readonly<ExpandIcsOptions>,
+): ExpandedICSOccurrence[] {
+  const cal =
+    typeof calendarOrIcs === "string" ? parseICS(calendarOrIcs) : calendarOrIcs;
+  const winStartMs = resolveWindowMs(options.start, "start");
+  const winEndMs = resolveWindowMs(options.end, "end");
+  if (winEndMs < winStartMs) return [];
+
+  const maxOccurrencesPerEvent = options.maxOccurrencesPerEvent ?? 500;
+  const includeCancelled = options.includeCancelled ?? false;
+  const includeTransparent = options.includeTransparent ?? true;
+
+  const expanded: ExpandedICSOccurrence[] = [];
+
+  for (const ev of cal.events) {
+    const statusUpper = ev.status?.toUpperCase();
+    if (!includeCancelled && statusUpper === "CANCELLED") continue;
+    const transp: ICSTransparency = ev.transp ?? "OPAQUE";
+    if (!includeTransparent && transp === "TRANSPARENT") continue;
+
+    const durationMs =
+      ev.end && ev.end.epochMilliseconds > ev.start.epochMilliseconds
+        ? ev.end.epochMilliseconds - ev.start.epochMilliseconds
+        : ev.allDay
+          ? 86_400_000
+          : 3_600_000;
+
+    const exdateMs = new Set<number>();
+    const exdateDayKeys = new Set<string>();
+    if (ev.exdates) {
+      for (const ex of ev.exdates) {
+        exdateMs.add(ex.epochMilliseconds);
+        if (ev.allDay) {
+          exdateDayKeys.add(utcDateKey(ex.epochMilliseconds));
+        }
+      }
+    }
+
+    const isExcluded = (ms: number): boolean =>
+      exdateMs.has(ms) || (ev.allDay && exdateDayKeys.has(utcDateKey(ms)));
+
+    if (!ev.rrule) {
+      const sMs = ev.start.epochMilliseconds;
+      const eMs = sMs + durationMs;
+      if (!isExcluded(sMs) && eMs > winStartMs && sMs <= winEndMs) {
+        expanded.push({
+          uid: ev.uid,
+          summary: ev.summary,
+          start: ev.start,
+          end: instantFromEpochMilliseconds(eMs),
+          allDay: ev.allDay,
+          isRecurring: false,
+          status: ev.status,
+          transp,
+          location: ev.location,
+          event: ev,
+        });
+      }
+      continue;
+    }
+
+    const job = parseRRule(ev.rrule, ev.start);
+    const candidates = job.all(
+      Math.min(5000, Math.max(maxOccurrencesPerEvent * 4, 500)),
+    );
+    let emitted = 0;
+
+    for (const occStart of candidates) {
+      const sMs = occStart.epochMilliseconds;
+      if (sMs > winEndMs) break;
+      const eMs = sMs + durationMs;
+      if (eMs <= winStartMs) continue;
+      if (isExcluded(sMs)) continue;
+
+      expanded.push({
+        uid: ev.uid,
+        summary: ev.summary,
+        start: occStart,
+        end: instantFromEpochMilliseconds(eMs),
+        allDay: ev.allDay,
+        isRecurring: true,
+        status: ev.status,
+        transp,
+        location: ev.location,
+        event: ev,
+      });
+      emitted++;
+      if (emitted >= maxOccurrencesPerEvent) break;
+    }
+  }
+
+  expanded.sort(
+    (a, b) => a.start.epochMilliseconds - b.start.epochMilliseconds,
+  );
+  return expanded;
+}
+
+/**
+ * Converts an `.ics` feed (or parsed `ParsedICSCalendar`) directly into busy intervals
+ * (expanding `RRULE`, honoring `EXDATE`, and ignoring `CANCELLED` & `TRANSPARENT` events)
+ * ready to pass straight into `getAvailableSlots()` or `findTeamAvailableSlots()`.
+ */
+export function icsToBusyIntervals(
+  calendarOrIcs: string | ParsedICSCalendar,
+  options: Readonly<
+    Omit<ExpandIcsOptions, "includeCancelled" | "includeTransparent">
+  >,
+): ICSBusyInterval[] {
+  return expandIcsEvents(calendarOrIcs, {
+    ...options,
+    includeCancelled: false,
+    includeTransparent: false,
+  }).map((occ) => ({
+    start: occ.start,
+    end: occ.end,
+  }));
 }

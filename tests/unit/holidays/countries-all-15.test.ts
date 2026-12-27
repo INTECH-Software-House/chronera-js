@@ -9,7 +9,7 @@ import { BUILT_IN_HOLIDAYS } from "../../../src/holidays/countries/index.js";
 
 import type { CountryCode } from "../../../src/holidays/types.js";
 
-describe("20 Countries National Public Holidays Suite", () => {
+describe("25 Countries National Public Holidays Suite", () => {
   const allCountries: CountryCode[] = [
     "TH",
     "JP",
@@ -31,10 +31,15 @@ describe("20 Countries National Public Holidays Suite", () => {
     "VN",
     "PH",
     "KR",
+    "CA",
+    "CH",
+    "NL",
+    "BR",
+    "NZ",
   ];
 
-  it("contains all 20 countries in the built-in catalog", () => {
-    expect(Object.keys(BUILT_IN_HOLIDAYS)).toHaveLength(20);
+  it("contains all 25 countries in the built-in catalog", () => {
+    expect(Object.keys(BUILT_IN_HOLIDAYS)).toHaveLength(25);
     for (const code of allCountries) {
       expect(BUILT_IN_HOLIDAYS[code]).toBeDefined();
       expect(BUILT_IN_HOLIDAYS[code].country).toBe(code);
@@ -264,6 +269,74 @@ describe("20 Countries National Public Holidays Suite", () => {
       expect(isPublicHoliday(createLocalDate(2026, 5, 5), "KR")).toBe(true);
       expect(isPublicHoliday(createLocalDate(2026, 8, 15), "KR")).toBe(true);
       expect(isPublicHoliday(createLocalDate(2026, 10, 9), "KR")).toBe(true);
+    });
+  });
+
+  describe("🇨🇦 Canada (CA)", () => {
+    it("recognizes Victoria Day, Canada Day, Truth & Reconciliation (2021+), Labour Day, and Thanksgiving", () => {
+      // 2026: May 24 is Sunday -> Monday preceding May 25 is May 18
+      expect(isPublicHoliday(createLocalDate(2026, 5, 18), "CA")).toBe(true);
+      // 2027: May 24 is Monday -> Victoria Day is May 24
+      expect(isPublicHoliday(createLocalDate(2027, 5, 24), "CA")).toBe(true);
+      expect(isPublicHoliday(createLocalDate(2026, 7, 1), "CA")).toBe(true);
+      expect(isPublicHoliday(createLocalDate(2026, 9, 7), "CA")).toBe(true); // Labour Day
+      expect(isPublicHoliday(createLocalDate(2026, 9, 30), "CA")).toBe(true); // Truth & Reconciliation
+      expect(isPublicHoliday(createLocalDate(2020, 9, 30), "CA")).toBe(false);
+      expect(isPublicHoliday(createLocalDate(2026, 10, 12), "CA")).toBe(true); // Thanksgiving
+      expect(isPublicHoliday(createLocalDate(2026, 11, 11), "CA")).toBe(true);
+    });
+  });
+
+  describe("🇨🇭 Switzerland (CH)", () => {
+    it("recognizes Berchtoldstag, Good Friday, Ascension, Swiss National Day, and St. Stephen's Day", () => {
+      expect(isPublicHoliday(createLocalDate(2026, 1, 2), "CH")).toBe(true);
+      expect(isPublicHoliday(createLocalDate(2026, 4, 3), "CH")).toBe(true);
+      expect(isPublicHoliday(createLocalDate(2026, 5, 14), "CH")).toBe(true);
+      expect(isPublicHoliday(createLocalDate(2026, 8, 1), "CH")).toBe(true);
+      expect(isPublicHoliday(createLocalDate(2026, 12, 26), "CH")).toBe(true);
+    });
+  });
+
+  describe("🇳🇱 Netherlands (NL)", () => {
+    it("enforces Koningsdag statutory Sunday shift (Apr 27 Sun -> Apr 26 Sat) and Liberation/Ascension/Whit days", () => {
+      // 2026-04-27 is Monday -> regular Koningsdag
+      const kd2026 = getHolidayDetails(createLocalDate(2026, 4, 27), "NL");
+      expect(kd2026?.id).toBe("nl-kings-day");
+      expect(kd2026?.isObserved).toBe(false);
+      // 2025-04-27 is Sunday -> shifted by Dutch statute to Saturday 2025-04-26
+      const kd2025 = getHolidayDetails(createLocalDate(2025, 4, 26), "NL");
+      expect(kd2025?.id).toBe("nl-kings-day");
+      expect(kd2025?.originalDate).toEqual(createLocalDate(2025, 4, 27));
+      expect(isPublicHoliday(createLocalDate(2025, 4, 27), "NL")).toBe(false);
+      expect(isPublicHoliday(createLocalDate(2026, 5, 5), "NL")).toBe(true);
+      expect(isPublicHoliday(createLocalDate(2026, 5, 25), "NL")).toBe(true); // Whit Monday
+    });
+  });
+
+  describe("🇧🇷 Brazil (BR)", () => {
+    it("recognizes Carnaval, Tiradentes, Corpus Christi, Independence Day, and Black Awareness Day (2024+)", () => {
+      expect(isPublicHoliday(createLocalDate(2026, 2, 16), "BR")).toBe(true); // Carnival Mon
+      expect(isPublicHoliday(createLocalDate(2026, 2, 17), "BR")).toBe(true); // Carnival Tue
+      expect(isPublicHoliday(createLocalDate(2026, 4, 21), "BR")).toBe(true); // Tiradentes
+      expect(isPublicHoliday(createLocalDate(2026, 6, 4), "BR")).toBe(true); // Corpus Christi
+      expect(isPublicHoliday(createLocalDate(2026, 9, 7), "BR")).toBe(true);
+      expect(isPublicHoliday(createLocalDate(2026, 11, 20), "BR")).toBe(true);
+      expect(isPublicHoliday(createLocalDate(2023, 11, 20), "BR")).toBe(false);
+    });
+  });
+
+  describe("🇳🇿 New Zealand (NZ)", () => {
+    it("recognizes Waitangi Day, Matariki (gazetted Fridays 2022+), ANZAC Day, King's Birthday, and Labour Day", () => {
+      expect(isPublicHoliday(createLocalDate(2026, 2, 6), "NZ")).toBe(true);
+      expect(isPublicHoliday(createLocalDate(2026, 7, 10), "NZ")).toBe(true); // Matariki 2026
+      expect(isPublicHoliday(createLocalDate(2027, 6, 25), "NZ")).toBe(true); // Matariki 2027
+      expect(
+        getPublicHolidays(2021, "NZ").some((h) => h.id === "nz-matariki"),
+      ).toBe(false);
+      expect(isPublicHoliday(createLocalDate(2026, 4, 25), "NZ")).toBe(true);
+      expect(isPublicHoliday(createLocalDate(2026, 4, 27), "NZ")).toBe(true); // ANZAC Sat -> Mon observed
+      expect(isPublicHoliday(createLocalDate(2026, 6, 1), "NZ")).toBe(true); // King's Birthday
+      expect(isPublicHoliday(createLocalDate(2026, 10, 26), "NZ")).toBe(true); // Labour Day
     });
   });
 });

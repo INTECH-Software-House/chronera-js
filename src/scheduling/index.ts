@@ -25,15 +25,27 @@ export type {
   RRuleJob,
 } from "../operations/rrule.js";
 
-export { generateICS, parseICS } from "../operations/icalendar.js";
+export {
+  generateICS,
+  parseICS,
+  expandIcsEvents,
+  icsToBusyIntervals,
+} from "../operations/icalendar.js";
 
 export type {
   ICSOrganizer,
   ICSAttendee,
+  ICSTransparency,
+  ICSAlarmInput,
+  ParsedICSAlarm,
   ICSEventInput,
   ICSCalendarOptions,
   ParsedICSEvent,
   ParsedICSCalendar,
+  ICSWindowBoundary,
+  ExpandIcsOptions,
+  ExpandedICSOccurrence,
+  ICSBusyInterval,
 } from "../operations/icalendar.js";
 
 export {
@@ -98,6 +110,7 @@ export type {
 
 export {
   getAvailableSlots,
+  findTeamAvailableSlots,
   mergeBusyIntervals,
 } from "../operations/booking-slots.js";
 
@@ -107,6 +120,10 @@ export type {
   MergedBusyInterval,
   AvailableSlotsOptions,
   AvailableSlot,
+  TeamResourceSchedule,
+  TeamAvailabilityMode,
+  TeamAvailableSlotsOptions,
+  TeamAvailableSlot,
 } from "../operations/booking-slots.js";
 
 export {
@@ -149,3 +166,43 @@ export type {
   EvaluateSlaOptions,
   SlaEvaluationResult,
 } from "../operations/sla-tracker.js";
+
+export {
+  isJointBusinessDay,
+  getJointHolidaysOnDate,
+  getJointHolidays,
+  addJointBusinessDays,
+  diffInJointBusinessDays,
+  adjustJointBusinessDate,
+  getSettlementDate,
+} from "../operations/joint-settlement.js";
+
+export type {
+  JointDateInput,
+  JointBusinessDayOptions,
+  JointHolidayMatch,
+  JointAnnualHolidayEntry,
+  SettlementSkippedDay,
+  SettlementDateOptions,
+  SettlementDateResult,
+} from "../operations/joint-settlement.js";
+
+export { generateAmortizationSchedule } from "../operations/amortization.js";
+
+export type {
+  AmortizationMethod,
+  PaymentFrequency,
+  AmortizationScheduleOptions,
+  AmortizationEntry,
+  AmortizationScheduleResult,
+} from "../operations/amortization.js";
+
+export {
+  parseNaturalDateRange,
+  safeParseNaturalDateRange,
+} from "../operations/natural-language-range.js";
+
+export type {
+  ParseNaturalDateRangeOptions,
+  NaturalDateRangeResult,
+} from "../operations/natural-language-range.js";

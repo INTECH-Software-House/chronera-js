@@ -9,9 +9,9 @@
     </title>
     <meta
       name="description"
-      content="Live interactive engineering workbench for @intech-software/chronera v0.3.6 — Zero-dependency Dual ESM+CJS date/calendar, ~2.8 kB nano core, SLA tracker, 20-country APAC lunisolar holidays, zero-dep MCP JSON-RPC 2.0 server, Prisma adapter, TC39 Temporal interop, and Thai Payroll/Tax/SSO engines."
+      content="Live interactive engineering workbench for @intech-software/chronera v0.3.7 — Zero-dependency Dual ESM+CJS date/calendar, ~2.8 kB nano core, 25-country holidays, multi-market T+N settlement & amortization, team booking + ICS recurrence, 9 AI/MCP/Gemini tools, and Thai Payroll/Tax/SSO engines."
     />
-    <meta property="og:title" content="Chronera Workbench (v0.3.6)" />
+    <meta property="og:title" content="Chronera Workbench (v0.3.7)" />
     <meta
       property="og:description"
       content="Interactive live specification workbench for @intech-software/chronera — Multi-Calendar, IXDTF, TC39 Temporal, BOT Bank Holidays, Payroll, Tax &amp; Labour Section 118."
@@ -41,7 +41,7 @@
             aria-hidden="true"
           />
           <span>@INTECH-SOFTWARE/CHRONERA</span>
-          <span class="badge">V0.3.6</span>
+          <span class="badge">V0.3.7</span>
           <span class="badge badge-pass">DUAL ESM + CJS</span>
         </div>
 
@@ -269,7 +269,7 @@
       >
         <div class="control-strip">
           <div class="field">
-            <label for="holCountrySelect">JURISDICTION (20 COUNTRIES)</label>
+            <label for="holCountrySelect">JURISDICTION (25 COUNTRIES)</label>
             <select id="holCountrySelect">
               <option value="TH-COMPARE" selected>
                 TH Civil vs TH-BOT Bank (Compare)
@@ -299,7 +299,16 @@
               <option value="GB">GB · United Kingdom (Bank Holidays)</option>
               <option value="DE">DE · Germany (Statutory + Easter)</option>
               <option value="FR">FR · France (Statutory + Easter)</option>
+              <option value="NL">
+                NL · Netherlands (Koningsdag Shift + Easter)
+              </option>
+              <option value="CH">CH · Switzerland (SIX/Zurich Banking)</option>
+              <option value="CA">CA · Canada (Victoria Day + Federal)</option>
+              <option value="BR">BR · Brazil (Carnaval + FEBRABAN)</option>
               <option value="AU">AU · Australia (National)</option>
+              <option value="NZ">
+                NZ · New Zealand (Matariki + Mondayisation)
+              </option>
               <option value="PH">PH · Philippines (Regular Holidays)</option>
               <option value="IN">IN · India (National)</option>
               <option value="AE">AE · UAE (Hijri + National)</option>
