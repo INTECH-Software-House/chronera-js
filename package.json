@@ -490,7 +490,7 @@
     "simple-git-hooks": "^2.14.0",
     "size-limit": "13.0.3",
     "superjson": "^2.2.6",
-    "tstyche": "7.2.5",
+    "tstyche": "8.0.0",
     "tsx": "4.23.15",
     "typescript": "6.0.3",
     "valibot": "^1.6.0",

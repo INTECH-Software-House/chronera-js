@@ -96,8 +96,8 @@ importers:
         specifier: ^2.2.6
         version: 2.2.6
       tstyche:
-        specifier: 7.2.5
-        version: 7.2.5(typescript@6.0.3)
+        specifier: 8.0.0
+        version: 8.0.0(typescript@6.0.3)
       tsx:
         specifier: 4.23.15
         version: 4.23.15
@@ -1524,6 +1524,7 @@ packages:
   marked-terminal@7.3.0:
     resolution: {integrity: sha512-t4rBvPsHc57uE/2nJOLmMbZCQ4tgAccAED3ngXQqW6g+TxA488JzJ+FK3lQkzBQOI1mRV/r/Kq+1ZlJ4D0owQw==}
     engines: {node: '>=16.0.0'}
+    deprecated: Contains a bug, please upgrade to 7.3.1
     peerDependencies:
       marked: '>=1 <16'
 
@@ -1817,12 +1818,12 @@ packages:
   tslib@2.9.1:
     resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
 
-  tstyche@7.2.5:
-    resolution: {integrity: sha512-FlC7XYKNfvti6345d5Bpf/U6zZ98y3btlwbtrzeiIotVYeaO4ysq0s4pnkF9cLkWfjnP4Hm+Fq+TXNsfF8EVaA==}
-    engines: {node: '>=22'}
+  tstyche@8.0.0:
+    resolution: {integrity: sha512-4h222mHLRoged6T32DfzG80zPbZ+amUpxKONpakktWwQwvwYqzCdw9p7QH+l4rmAZtJUKPksVI9i7ypBJITxyA==}
+    engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
-      typescript: '>=5.4'
+      typescript: '>=5.4 <7.0 || >=7.1'
     peerDependenciesMeta:
       typescript:
         optional: true
@@ -3554,7 +3555,7 @@ snapshots:
   tslib@2.9.1:
     optional: true
 
-  tstyche@7.2.5(typescript@6.0.3):
+  tstyche@8.0.0(typescript@6.0.3):
     optionalDependencies:
       typescript: 6.0.3
 
