@@ -339,5 +339,82 @@ describe("Multi-Resource Team Booking & RFC 5545 ICS Free-Busy Engine", () => {
         }),
       ).toHaveLength(3);
     });
+
+    it("keeps a weekly busy interval at the same New York time after spring-forward and honors EXDATE", () => {
+      const ics = generateICS({
+        uid: "staff-standup",
+        title: "Staff standup",
+        start: new Date("2026-03-01T14:00:00Z"),
+        durationMinutes: 30,
+        timeZone: "America/New_York",
+        recurrence: { freq: "WEEKLY", count: 3 },
+        exdates: [new Date("2026-03-08T13:00:00Z")],
+      });
+
+      const busy = icsToBusyIntervals(ics, {
+        start: "2026-03-01",
+        end: "2026-03-31",
+      });
+
+      expect(busy).toEqual([
+        {
+          start: instantFromEpochMilliseconds(Date.UTC(2026, 2, 1, 14)),
+          end: instantFromEpochMilliseconds(Date.UTC(2026, 2, 1, 14, 30)),
+        },
+        {
+          start: instantFromEpochMilliseconds(Date.UTC(2026, 2, 15, 13)),
+          end: instantFromEpochMilliseconds(Date.UTC(2026, 2, 15, 13, 30)),
+        },
+      ]);
+    });
+
+    it("uses the local weekday after fall-back and checks UNTIL in UTC", () => {
+      const ics = generateICS({
+        uid: "saturday-shift",
+        title: "Saturday shift",
+        start: new Date("2026-10-25T03:30:00Z"), // Saturday 20:30 in Los Angeles
+        durationMinutes: 30,
+        timeZone: "America/Los_Angeles",
+        recurrence: "FREQ=WEEKLY;BYDAY=SA;UNTIL=20261108T043000Z",
+      });
+
+      const occurrences = expandIcsEvents(parseICS(ics), {
+        start: "2026-10-24",
+        end: "2026-11-30",
+      });
+
+      expect(occurrences.map(({ start }) => start.epochMilliseconds)).toEqual([
+        Date.UTC(2026, 9, 25, 3, 30),
+        Date.UTC(2026, 10, 1, 3, 30),
+        Date.UTC(2026, 10, 8, 4, 30),
+      ]);
+    });
+
+    it.each([false, true])(
+      "preserves UTC and date-only recurrence (allDay = %s)",
+      (allDay) => {
+        const ics = generateICS({
+          uid: "weekly-event",
+          title: "Weekly event",
+          start: new Date("2026-03-01T14:00:00Z"),
+          allDay,
+          recurrence: { freq: "WEEKLY", count: 3 },
+        });
+
+        const occurrences = expandIcsEvents(ics, {
+          start: "2026-03-01",
+          end: "2026-03-31",
+        });
+
+        const hour = allDay ? 0 : 14;
+        expect(occurrences.map(({ start }) => start.epochMilliseconds)).toEqual(
+          [
+            Date.UTC(2026, 2, 1, hour),
+            Date.UTC(2026, 2, 8, hour),
+            Date.UTC(2026, 2, 15, hour),
+          ],
+        );
+      },
+    );
   });
 });

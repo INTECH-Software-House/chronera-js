@@ -9,7 +9,9 @@ import {
 } from "../core/absolute-day.js";
 import { daysInGregorianMonth } from "../core/gregorian-math.js";
 import { getIsoDayOfWeek } from "../core/iso-week.js";
-import type { Instant, LocalDate } from "../public-types.js";
+import type { Instant, LocalDate, TimeZoneId } from "../public-types.js";
+import { projectInstantToZonedFields } from "../runtime/timezone.js";
+import { zonedFieldsToInstant } from "./business-hours.js";
 
 export type RRuleFrequency = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
 export type RRuleWeekday = "MO" | "TU" | "WE" | "TH" | "FR" | "SA" | "SU";
@@ -124,6 +126,28 @@ function parseByDayItem(item: string): ByDayRule {
 export function parseRRule(
   expression: string,
   dtstartInput?: Date | Instant | LocalDate,
+): RRuleJob {
+  return parseRRuleJob(expression, dtstartInput);
+}
+
+interface ZonedRRuleWindow {
+  readonly timeZone: TimeZoneId;
+  readonly endMs: number;
+}
+
+/** @internal */
+export function parseZonedRRule(
+  expression: string,
+  dtstart: Instant,
+  window: ZonedRRuleWindow,
+): RRuleJob {
+  return parseRRuleJob(expression, dtstart, window);
+}
+
+function parseRRuleJob(
+  expression: string,
+  dtstartInput?: Date | Instant | LocalDate,
+  window?: ZonedRRuleWindow,
 ): RRuleJob {
   if (!expression || typeof expression !== "string") {
     throw new ChroneraError(
@@ -252,11 +276,15 @@ export function parseRRule(
     dtstart,
   };
 
-  return createRRuleJob(options, dtstart);
+  return createRRuleJob(options, dtstart, window);
 }
 
-function createRRuleJob(options: RRuleOptions, dtstart: Instant): RRuleJob {
-  const untilMs =
+function createRRuleJob(
+  options: RRuleOptions,
+  dtstart: Instant,
+  window?: ZonedRRuleWindow,
+): RRuleJob {
+  const ruleUntilMs =
     options.until instanceof Date
       ? options.until.getTime()
       : typeof options.until === "object" &&
@@ -266,6 +294,8 @@ function createRRuleJob(options: RRuleOptions, dtstart: Instant): RRuleJob {
         : typeof options.until === "string"
           ? parseUntil(options.until).epochMilliseconds
           : Infinity;
+  const untilMs = Math.min(ruleUntilMs, window?.endMs ?? Infinity);
+  const timeZone = window?.timeZone;
 
   const countLimit = options.count ?? Infinity;
   const interval = options.interval ?? 1;
@@ -273,12 +303,35 @@ function createRRuleJob(options: RRuleOptions, dtstart: Instant): RRuleJob {
   function generateCandidates(startInst: Instant, maxCount: number): Instant[] {
     const results: Instant[] = [];
     const startDate = new Date(startInst.epochMilliseconds);
-    const startYear = startDate.getUTCFullYear();
-    const startMonth = startDate.getUTCMonth() + 1;
-    const startDay = startDate.getUTCDate();
-    const startH = startDate.getUTCHours();
-    const startM = startDate.getUTCMinutes();
-    const startS = startDate.getUTCSeconds();
+    const localStart = timeZone
+      ? projectInstantToZonedFields(startInst, timeZone)
+      : undefined;
+    const startYear = localStart?.year ?? startDate.getUTCFullYear();
+    const startMonth = localStart?.month ?? startDate.getUTCMonth() + 1;
+    const startDay = localStart?.day ?? startDate.getUTCDate();
+    const startH = localStart?.hour ?? startDate.getUTCHours();
+    const startM = localStart?.minute ?? startDate.getUTCMinutes();
+    const startS = localStart?.second ?? startDate.getUTCSeconds();
+    const timeMs =
+      ((startH * 60 + startM) * 60 + startS) * 1000 +
+      (localStart?.millisecond ?? 0);
+
+    // Apply calendar rules in local civil time; UNTIL and exclusions use instants.
+    const occurrenceOn = (
+      year: number,
+      month: number,
+      day: number,
+    ): Instant => {
+      if (!timeZone) {
+        return instantFromEpochMilliseconds(
+          Date.UTC(year, month - 1, day, startH, startM, startS),
+        );
+      }
+      if (year === startYear && month === startMonth && day === startDay) {
+        return startInst;
+      }
+      return zonedFieldsToInstant(year, month, day, timeMs, timeZone);
+    };
 
     const curAbsoluteDay = absoluteDayFromGregorianFields(
       startYear,
@@ -293,9 +346,7 @@ function createRRuleJob(options: RRuleOptions, dtstart: Instant): RRuleJob {
       while (totalGenerated < safetyCap) {
         const abs = curAbsoluteDay + stepCount * interval;
         const g = gregorianFieldsFromAbsoluteDay(abs);
-        const inst = instantFromEpochMilliseconds(
-          Date.UTC(g.year, g.month - 1, g.day, startH, startM, startS),
-        );
+        const inst = occurrenceOn(g.year, g.month, g.day);
         if (inst.epochMilliseconds > untilMs) break;
         if (results.length >= countLimit) break;
         results.push(inst);
@@ -324,9 +375,7 @@ function createRRuleJob(options: RRuleOptions, dtstart: Instant): RRuleJob {
           const g = gregorianFieldsFromAbsoluteDay(dayAbs);
           const dow = getIsoDayOfWeek(dayAbs);
           if (byDayTargetDOWs.has(dow)) {
-            const inst = instantFromEpochMilliseconds(
-              Date.UTC(g.year, g.month - 1, g.day, startH, startM, startS),
-            );
+            const inst = occurrenceOn(g.year, g.month, g.day);
             if (inst.epochMilliseconds > untilMs) return results;
             if (results.length >= countLimit) return results;
             results.push(inst);
@@ -376,16 +425,7 @@ function createRRuleJob(options: RRuleOptions, dtstart: Instant): RRuleJob {
                   mDay,
                 );
                 if (abs < curAbsoluteDay) continue;
-                const inst = instantFromEpochMilliseconds(
-                  Date.UTC(
-                    targetYear,
-                    targetMonth - 1,
-                    mDay,
-                    startH,
-                    startM,
-                    startS,
-                  ),
-                );
+                const inst = occurrenceOn(targetYear, targetMonth, mDay);
                 if (inst.epochMilliseconds > untilMs) return results;
                 if (results.length >= countLimit) return results;
                 results.push(inst);
@@ -401,16 +441,7 @@ function createRRuleJob(options: RRuleOptions, dtstart: Instant): RRuleJob {
                 resolvedDay,
               );
               if (abs >= curAbsoluteDay) {
-                const inst = instantFromEpochMilliseconds(
-                  Date.UTC(
-                    targetYear,
-                    targetMonth - 1,
-                    resolvedDay,
-                    startH,
-                    startM,
-                    startS,
-                  ),
-                );
+                const inst = occurrenceOn(targetYear, targetMonth, resolvedDay);
                 if (inst.epochMilliseconds > untilMs) return results;
                 if (results.length >= countLimit) return results;
                 results.push(inst);
@@ -432,16 +463,7 @@ function createRRuleJob(options: RRuleOptions, dtstart: Instant): RRuleJob {
                 day,
               );
               if (abs >= curAbsoluteDay) {
-                const inst = instantFromEpochMilliseconds(
-                  Date.UTC(
-                    targetYear,
-                    targetMonth - 1,
-                    day,
-                    startH,
-                    startM,
-                    startS,
-                  ),
-                );
+                const inst = occurrenceOn(targetYear, targetMonth, day);
                 if (inst.epochMilliseconds > untilMs) return results;
                 if (results.length >= countLimit) return results;
                 results.push(inst);
@@ -466,9 +488,7 @@ function createRRuleJob(options: RRuleOptions, dtstart: Instant): RRuleJob {
           const tDay = Math.min(startDay, daysInM);
           const abs = absoluteDayFromGregorianFields(targetYear, tMonth, tDay);
           if (abs >= curAbsoluteDay) {
-            const inst = instantFromEpochMilliseconds(
-              Date.UTC(targetYear, tMonth - 1, tDay, startH, startM, startS),
-            );
+            const inst = occurrenceOn(targetYear, tMonth, tDay);
             if (inst.epochMilliseconds > untilMs) return results;
             if (results.length >= countLimit) return results;
             results.push(inst);
