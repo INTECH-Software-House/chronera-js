@@ -11,7 +11,9 @@ import { daysInGregorianMonth } from "../core/gregorian-math.js";
 import { getIsoDayOfWeek } from "../core/iso-week.js";
 import type { Instant, LocalDate, TimeZoneId } from "../public-types.js";
 import { projectInstantToZonedFields } from "../runtime/timezone.js";
-import { zonedFieldsToInstant } from "./business-hours.js";
+import { getTimeZoneOffset } from "./timezone.js";
+
+const DAY_MS = 86_400_000;
 
 export type RRuleFrequency = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
 export type RRuleWeekday = "MO" | "TU" | "WE" | "TH" | "FR" | "SA" | "SU";
@@ -133,6 +135,31 @@ export function parseRRule(
 interface ZonedRRuleWindow {
   readonly timeZone: TimeZoneId;
   readonly endMs: number;
+}
+
+/** @internal */
+export function resolveIcsWallTime(
+  localMs: number,
+  timeZone: TimeZoneId,
+): Instant | undefined {
+  const offsetAt = (ms: number): number =>
+    getTimeZoneOffset(
+      timeZone,
+      instantFromEpochMilliseconds(ms),
+      "totalSeconds",
+    ) * 1000;
+  // Probe both sides of a possible transition, including non-hour changes.
+  const before = offsetAt(localMs - DAY_MS);
+  const after = offsetAt(localMs + DAY_MS);
+  const first = localMs - before;
+  if (offsetAt(first) === before) {
+    return instantFromEpochMilliseconds(first);
+  }
+  const second = localMs - after;
+  if (after !== before && offsetAt(second) === after) {
+    return instantFromEpochMilliseconds(second);
+  }
+  return undefined;
 }
 
 /** @internal */
@@ -296,6 +323,8 @@ function createRRuleJob(
           : Infinity;
   const untilMs = Math.min(ruleUntilMs, window?.endMs ?? Infinity);
   const timeZone = window?.timeZone;
+  // A civil day can be ahead of UTC, so allow an extra day at the cutoff.
+  const lastZonedDay = window ? Math.floor(untilMs / DAY_MS) + 1 : Infinity;
 
   const countLimit = options.count ?? Infinity;
   const interval = options.interval ?? 1;
@@ -321,7 +350,7 @@ function createRRuleJob(
       year: number,
       month: number,
       day: number,
-    ): Instant => {
+    ): Instant | undefined => {
       if (!timeZone) {
         return instantFromEpochMilliseconds(
           Date.UTC(year, month - 1, day, startH, startM, startS),
@@ -330,7 +359,9 @@ function createRRuleJob(
       if (year === startYear && month === startMonth && day === startDay) {
         return startInst;
       }
-      return zonedFieldsToInstant(year, month, day, timeMs, timeZone);
+      const localMs =
+        absoluteDayFromGregorianFields(year, month, day) * DAY_MS + timeMs;
+      return resolveIcsWallTime(localMs, timeZone);
     };
 
     const curAbsoluteDay = absoluteDayFromGregorianFields(
@@ -345,13 +376,15 @@ function createRRuleJob(
       let stepCount = 0;
       while (totalGenerated < safetyCap) {
         const abs = curAbsoluteDay + stepCount * interval;
+        if (abs > lastZonedDay) break;
+        stepCount++;
         const g = gregorianFieldsFromAbsoluteDay(abs);
         const inst = occurrenceOn(g.year, g.month, g.day);
+        if (!inst) continue;
         if (inst.epochMilliseconds > untilMs) break;
         if (results.length >= countLimit) break;
         results.push(inst);
         totalGenerated++;
-        stepCount++;
       }
     } else if (options.freq === "WEEKLY") {
       const curDOW = getIsoDayOfWeek(curAbsoluteDay);
@@ -369,6 +402,7 @@ function createRRuleJob(
       let weekIdx = 0;
       while (totalGenerated < safetyCap && results.length < countLimit) {
         const baseWeekAbs = weekStartAbs + weekIdx * interval * 7;
+        if (baseWeekAbs > lastZonedDay) break;
         for (let d = 0; d < 7; d++) {
           const dayAbs = baseWeekAbs + d;
           if (dayAbs < curAbsoluteDay) continue;
@@ -376,6 +410,7 @@ function createRRuleJob(
           const dow = getIsoDayOfWeek(dayAbs);
           if (byDayTargetDOWs.has(dow)) {
             const inst = occurrenceOn(g.year, g.month, g.day);
+            if (!inst) continue;
             if (inst.epochMilliseconds > untilMs) return results;
             if (results.length >= countLimit) return results;
             results.push(inst);
@@ -391,6 +426,12 @@ function createRRuleJob(
         const totalMonths = startMonth - 1 + mOffset * interval;
         const targetYear = startYear + Math.floor(totalMonths / 12);
         const targetMonth = (totalMonths % 12) + 1;
+        if (
+          window &&
+          absoluteDayFromGregorianFields(targetYear, targetMonth, 1) >
+            lastZonedDay
+        )
+          break;
         const daysInM = daysInGregorianMonth(targetYear, targetMonth);
 
         if (options.byDay && options.byDay.length > 0) {
@@ -426,6 +467,7 @@ function createRRuleJob(
                 );
                 if (abs < curAbsoluteDay) continue;
                 const inst = occurrenceOn(targetYear, targetMonth, mDay);
+                if (!inst) continue;
                 if (inst.epochMilliseconds > untilMs) return results;
                 if (results.length >= countLimit) return results;
                 results.push(inst);
@@ -442,6 +484,7 @@ function createRRuleJob(
               );
               if (abs >= curAbsoluteDay) {
                 const inst = occurrenceOn(targetYear, targetMonth, resolvedDay);
+                if (!inst) continue;
                 if (inst.epochMilliseconds > untilMs) return results;
                 if (results.length >= countLimit) return results;
                 results.push(inst);
@@ -464,6 +507,7 @@ function createRRuleJob(
               );
               if (abs >= curAbsoluteDay) {
                 const inst = occurrenceOn(targetYear, targetMonth, day);
+                if (!inst) continue;
                 if (inst.epochMilliseconds > untilMs) return results;
                 if (results.length >= countLimit) return results;
                 results.push(inst);
@@ -483,12 +527,18 @@ function createRRuleJob(
 
       while (totalGenerated < safetyCap && results.length < countLimit) {
         const targetYear = startYear + yOffset * interval;
+        if (
+          window &&
+          absoluteDayFromGregorianFields(targetYear, 1, 1) > lastZonedDay
+        )
+          break;
         for (const tMonth of targetMonths) {
           const daysInM = daysInGregorianMonth(targetYear, tMonth);
           const tDay = Math.min(startDay, daysInM);
           const abs = absoluteDayFromGregorianFields(targetYear, tMonth, tDay);
           if (abs >= curAbsoluteDay) {
             const inst = occurrenceOn(targetYear, tMonth, tDay);
+            if (!inst) continue;
             if (inst.epochMilliseconds > untilMs) return results;
             if (results.length >= countLimit) return results;
             results.push(inst);

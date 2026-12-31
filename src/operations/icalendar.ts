@@ -19,6 +19,7 @@ import type {
 import {
   parseRRule,
   parseZonedRRule,
+  resolveIcsWallTime,
   rruleToString,
   type RRuleOptions,
 } from "./rrule.js";
@@ -502,9 +503,12 @@ export function parseICS(icsContent: string): ParsedICSCalendar {
       const isUtcZ = dateTimeMatch[7] === "Z";
       if (tzid && !isUtcZ) {
         validateTimeZone(tzid);
+        const localMs = Date.UTC(y, mo - 1, d, h, mi, s);
         const msInDay = ((h * 60 + mi) * 60 + s) * 1000;
         return {
-          instant: zonedFieldsToInstant(y, mo, d, msInDay, tzid),
+          instant:
+            resolveIcsWallTime(localMs, tzid) ??
+            zonedFieldsToInstant(y, mo, d, msInDay, tzid),
           allDay: false,
         };
       }

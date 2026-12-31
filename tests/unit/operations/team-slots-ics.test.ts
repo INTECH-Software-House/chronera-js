@@ -390,6 +390,71 @@ describe("Multi-Resource Team Booking & RFC 5545 ICS Free-Busy Engine", () => {
       ]);
     });
 
+    it.each([
+      ["Europe/Paris", "2026-10-24T00:30:00Z", "2026-10-25T00:30:00Z"],
+      ["Australia/Lord_Howe", "2026-04-03T14:45:00Z", "2026-04-04T14:45:00Z"],
+    ])(
+      "uses the first occurrence of a repeated local time in %s",
+      (timeZone, first, fold) => {
+        const foldMs = Date.parse(fold);
+        const input = {
+          uid: "early-shift",
+          title: "Early shift",
+          start: new Date(first),
+          durationMinutes: 10,
+          timeZone,
+          recurrence: { freq: "DAILY", count: 3 } as const,
+        };
+        const window = {
+          start: foldMs - 10 * 60_000,
+          end: foldMs + 10 * 60_000,
+        };
+
+        const recurring = expandIcsEvents(generateICS(input), window);
+        expect(recurring.map(({ start }) => start.epochMilliseconds)).toEqual([
+          foldMs,
+        ]);
+
+        const excluded = parseICS(
+          generateICS({ ...input, exdates: [new Date(fold)] }),
+        );
+        expect(excluded.events[0]?.exdates?.[0]?.epochMilliseconds).toBe(
+          foldMs,
+        );
+        expect(expandIcsEvents(excluded, window)).toEqual([]);
+
+        const explicit = parseICS(
+          generateICS({
+            ...input,
+            start: new Date(fold),
+            recurrence: undefined,
+          }),
+        );
+        expect(explicit.events[0]?.start.epochMilliseconds).toBe(foldMs);
+      },
+    );
+
+    it("skips a generated time in a spring gap without counting it toward COUNT", () => {
+      const ics = generateICS({
+        uid: "early-shift",
+        title: "Early shift",
+        start: new Date("2026-03-07T07:30:00Z"), // 02:30 in New York
+        durationMinutes: 15,
+        timeZone: "America/New_York",
+        recurrence: { freq: "DAILY", count: 3 },
+      });
+
+      const occurrences = expandIcsEvents(ics, {
+        start: "2026-03-07",
+        end: "2026-03-12",
+      });
+      expect(occurrences.map(({ start }) => start.epochMilliseconds)).toEqual([
+        Date.UTC(2026, 2, 7, 7, 30),
+        Date.UTC(2026, 2, 9, 6, 30),
+        Date.UTC(2026, 2, 10, 6, 30),
+      ]);
+    });
+
     it.each([false, true])(
       "preserves UTC and date-only recurrence (allDay = %s)",
       (allDay) => {
