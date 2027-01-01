@@ -16,7 +16,13 @@ import type {
   LocalDateTime,
   TimeZoneId,
 } from "../public-types.js";
-import { parseRRule, rruleToString, type RRuleOptions } from "./rrule.js";
+import {
+  parseRRule,
+  parseZonedRRule,
+  resolveIcsWallTime,
+  rruleToString,
+  type RRuleOptions,
+} from "./rrule.js";
 
 export interface ICSOrganizer {
   readonly name?: string | undefined;
@@ -497,9 +503,12 @@ export function parseICS(icsContent: string): ParsedICSCalendar {
       const isUtcZ = dateTimeMatch[7] === "Z";
       if (tzid && !isUtcZ) {
         validateTimeZone(tzid);
+        const localMs = Date.UTC(y, mo - 1, d, h, mi, s);
         const msInDay = ((h * 60 + mi) * 60 + s) * 1000;
         return {
-          instant: zonedFieldsToInstant(y, mo, d, msInDay, tzid),
+          instant:
+            resolveIcsWallTime(localMs, tzid) ??
+            zonedFieldsToInstant(y, mo, d, msInDay, tzid),
           allDay: false,
         };
       }
@@ -793,7 +802,13 @@ export function expandIcsEvents(
       continue;
     }
 
-    const job = parseRRule(ev.rrule, ev.start);
+    const job =
+      ev.timeZone && !ev.allDay
+        ? parseZonedRRule(ev.rrule, ev.start, {
+            timeZone: ev.timeZone,
+            endMs: winEndMs,
+          })
+        : parseRRule(ev.rrule, ev.start);
     const candidates = job.all(
       Math.min(5000, Math.max(maxOccurrencesPerEvent * 4, 500)),
     );
