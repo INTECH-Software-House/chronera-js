@@ -15,6 +15,11 @@ updates:
     labels:
       - "dependencies"
       - "security"
+    ignore:
+      # tstyche >= 8 requires Node.js >= 24 (Explicit Resource Management `using`),
+      # incompatible with our supported engines.node >= 22.14.0 CI matrix.
+      - dependency-name: "tstyche"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"

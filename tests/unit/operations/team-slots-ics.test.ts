@@ -481,5 +481,103 @@ describe("Multi-Resource Team Booking & RFC 5545 ICS Free-Busy Engine", () => {
         );
       },
     );
+
+    it("resolves negative-offset fall-back fold (America/New_York 01:30) to earlier EDT instant for events and EXDATE", () => {
+      // 2026-11-01 01:30 occurs twice in New York: 05:30Z (EDT -04:00) and 06:30Z (EST -05:00)
+      const ics = generateICS({
+        uid: "ny-fold",
+        title: "Nightly Backup",
+        start: new Date("2026-10-31T05:30:00Z"), // Oct 31 01:30 EDT
+        durationMinutes: 15,
+        timeZone: "America/New_York",
+        recurrence: { freq: "DAILY", count: 3 },
+      });
+
+      const occurrences = expandIcsEvents(ics, {
+        start: "2026-10-31",
+        end: "2026-11-03",
+      });
+      expect(occurrences.map(({ start }) => start.epochMilliseconds)).toEqual([
+        Date.UTC(2026, 9, 31, 5, 30), // Oct 31 01:30 EDT
+        Date.UTC(2026, 10, 1, 5, 30), // Nov 1 01:30 EDT (first occurrence of fold)
+        Date.UTC(2026, 10, 2, 6, 30), // Nov 2 01:30 EST
+      ]);
+
+      // EXDATE on the fold instant cleanly cancels Nov 1
+      const withExdate = generateICS({
+        uid: "ny-fold",
+        title: "Nightly Backup",
+        start: new Date("2026-10-31T05:30:00Z"),
+        durationMinutes: 15,
+        timeZone: "America/New_York",
+        recurrence: { freq: "DAILY", count: 3 },
+        exdates: [new Date("2026-11-01T05:30:00Z")],
+      });
+      expect(
+        expandIcsEvents(withExdate, {
+          start: "2026-10-31",
+          end: "2026-11-03",
+        }).map(({ start }) => start.epochMilliseconds),
+      ).toEqual([Date.UTC(2026, 9, 31, 5, 30), Date.UTC(2026, 10, 2, 6, 30)]);
+    });
+
+    it("handles extreme UTC+14 Pacific/Kiritimati monthly & yearly cutoffs without clipping", () => {
+      // 2026-04-01 02:00 +14:00 = 2026-03-31T12:00:00Z (civil month/day ahead of UTC window end!)
+      const monthlyIcs = generateICS({
+        uid: "kiritimati-monthly",
+        title: "Line Islands Monthly",
+        start: new Date("2026-02-28T12:00:00Z"), // 2026-03-01 02:00 +14:00
+        durationMinutes: 30,
+        timeZone: "Pacific/Kiritimati",
+        recurrence: { freq: "MONTHLY", count: 2 },
+      });
+      expect(
+        expandIcsEvents(monthlyIcs, {
+          start: "2026-02-28",
+          end: "2026-03-31",
+        }).map(({ start }) => start.epochMilliseconds),
+      ).toEqual([
+        Date.UTC(2026, 1, 28, 12, 0),
+        Date.UTC(2026, 2, 31, 12, 0), // 2026-04-01 02:00 +14:00 included inside Mar 31 UTC window
+      ]);
+
+      // Yearly: 2027-01-01 02:00 +14:00 = 2026-12-31T12:00:00Z
+      const yearlyIcs = generateICS({
+        uid: "kiritimati-yearly",
+        title: "Line Islands Yearly",
+        start: new Date("2025-12-31T12:00:00Z"), // 2026-01-01 02:00 +14:00
+        durationMinutes: 30,
+        timeZone: "Pacific/Kiritimati",
+        recurrence: { freq: "YEARLY", count: 2 },
+      });
+      expect(
+        expandIcsEvents(yearlyIcs, {
+          start: "2025-12-31",
+          end: "2026-12-31",
+        }).map(({ start }) => start.epochMilliseconds),
+      ).toEqual([Date.UTC(2025, 11, 31, 12, 0), Date.UTC(2026, 11, 31, 12, 0)]);
+    });
+
+    it("skips spring-forward gaps on MONTHLY and YEARLY rules without consuming COUNT", () => {
+      // 8th of every month at 02:30 America/New_York: 2026-03-08 02:30 does not exist -> skipped!
+      const monthly = generateICS({
+        uid: "ny-monthly-gap",
+        title: "Monthly 02:30 Job",
+        start: new Date("2026-02-08T07:30:00Z"), // Feb 8 02:30 EST
+        durationMinutes: 15,
+        timeZone: "America/New_York",
+        recurrence: { freq: "MONTHLY", count: 3 },
+      });
+      expect(
+        expandIcsEvents(monthly, {
+          start: "2026-02-01",
+          end: "2026-06-01",
+        }).map(({ start }) => start.epochMilliseconds),
+      ).toEqual([
+        Date.UTC(2026, 1, 8, 7, 30), // Feb 8 02:30 EST
+        Date.UTC(2026, 3, 8, 6, 30), // Apr 8 02:30 EDT (Mar 8 skipped, not counted)
+        Date.UTC(2026, 4, 8, 6, 30), // May 8 02:30 EDT
+      ]);
+    });
   });
 });

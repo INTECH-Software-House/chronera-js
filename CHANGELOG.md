@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **DST-Safe Recurring iCalendar (`TZID`) Expansion (`src/operations/icalendar.ts`, `src/operations/rrule.ts`, #53 / #54)**:
+  - Preserves local wall-clock time across DST spring-forward and fall-back transitions (including half-hour shifts like `Australia/Lord_Howe` and extreme `UTC+14` `Pacific/Kiritimati` boundaries) when expanding recurring `TZID` `VEVENT` schedules, matching `EXDATE` exclusions and UTC `UNTIL` bounds accurately, resolving fall-back folds consistently to the earlier instant, and skipping non-existent spring-forward times without consuming `COUNT`.
+
+### Changed
+
+- **Ecosystem Dependencies & Security Hardening (`package.json`, `pnpm-workspace.yaml`, `.github/dependabot.yml`)**:
+  - Updated `arktype` to `^3.0.11` and widened optional `peerDependencies.arktype` to `"^2.0.0 || ^3.0.0"` for warning-free ArkType v2 & v3 consumer support.
+  - Updated `superjson` lockfile to `2.2.7` and documented Dependabot `tstyche` major ignore (`>=8` requires Node `>=24`, keeping `engines.node >= 22.14.0` support intact).
+  - Resolved 5 transitive devDependency advisories (`GHSA-2xrw-5p2q-h55j` `js-yaml >=4.3.3`, `GHSA-p9q2-3w37-w9wr` / `GHSA-69rp-mmxg-f33g` / `GHSA-x3pc-7mcg-p4r2` `minimatch >=11.0.25` & `@isaacs/nonrecursive-glob-match >=1.1.11`), returning `pnpm audit --audit-level=low` to `0 vulnerabilities`.
+
 ## [0.3.7] - 2026-12-27
 
 ### Added
